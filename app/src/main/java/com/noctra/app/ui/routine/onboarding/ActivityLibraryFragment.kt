@@ -207,20 +207,31 @@ class ActivityLibraryFragment : Fragment() {
     }
 
     private fun observeSelection() {
+        // FR-1.1: a 4th tap at the cap shows a visible message, never silence.
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.maxReachedEvents.collect {
+                com.google.android.material.snackbar.Snackbar.make(
+                    binding.root,
+                    "Max ${ActivitySelectionRules.MAX} activities — deselect one to pick another",
+                    com.google.android.material.snackbar.Snackbar.LENGTH_SHORT
+                ).show()
+            }
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.selectedActivities.collect { selected ->
                 val count = selected.size
-                val remaining = 3 - count
+                val remaining = ActivitySelectionRules.MAX - count
 
-                // Update banner text
+                // Update banner text (FR-1.1: 1–3 activities, banner shows max state)
                 binding.tvSelectionCount.text = when {
-                    count == 0 -> "0 selected — add 3 more"
-                    remaining > 0 -> "$count selected — add $remaining more"
-                    else -> "3 selected ✓"
+                    count == 0 -> "0 selected — choose 1–3"
+                    ActivitySelectionRules.isAtMax(count) -> "$count selected — max reached ✓"
+                    else -> "$count selected — add up to $remaining more"
                 }
                 binding.tvSelectionHint.text = when {
-                    count == 3 -> "Ready to continue!"
-                    else -> "Exactly 3 activities required"
+                    ActivitySelectionRules.isAtMax(count) -> "Max reached — deselect one to pick another"
+                    ActivitySelectionRules.isValid(count) -> "Ready to continue!"
+                    else -> "Choose 1–3 activities"
                 }
 
                 // Update 3-segment progress bar
@@ -237,7 +248,7 @@ class ActivityLibraryFragment : Fragment() {
                 }
 
                 // Update continue button
-                val ready = count == 3
+                val ready = ActivitySelectionRules.isValid(count)
                 binding.btnContinue.isEnabled = ready
                 binding.btnContinue.alpha = if (ready) 1f else 0.5f
                 binding.btnContinue.text = "Continue"

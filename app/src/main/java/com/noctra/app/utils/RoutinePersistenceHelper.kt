@@ -25,6 +25,7 @@ object RoutinePersistenceHelper {
     private const val KEY_ACTIVE_SESSION_ID = "active_session_id"
     private const val KEY_CURRENT_STEP_INDEX = "current_step_index"
     private const val KEY_LAST_ACTIVITY_TIMESTAMP = "last_activity_timestamp"
+    private const val KEY_TOTAL_STEPS = "total_steps"
 
     private lateinit var prefs: SharedPreferences
 
@@ -51,6 +52,17 @@ object RoutinePersistenceHelper {
 
     fun getCurrentStepIndex(): Int {
         return prefs.getInt(KEY_CURRENT_STEP_INDEX, 0)
+    }
+
+    // ─── Total Steps (FR-1.1: routine length is 1..3, not fixed at 3) ─────
+
+    fun setTotalSteps(totalSteps: Int) {
+        prefs.edit().putInt(KEY_TOTAL_STEPS, totalSteps).apply()
+    }
+
+    /** 0 = not recorded (e.g. cache written before this field existed). */
+    fun getTotalSteps(): Int {
+        return prefs.getInt(KEY_TOTAL_STEPS, 0)
     }
 
     // ─── Last Activity Timestamp ──────────────────────────────────────────
@@ -94,6 +106,7 @@ object RoutinePersistenceHelper {
             .remove(KEY_ACTIVE_SESSION_ID)
             .remove(KEY_CURRENT_STEP_INDEX)
             .remove(KEY_LAST_ACTIVITY_TIMESTAMP)
+            .remove(KEY_TOTAL_STEPS)
             .apply()
     }
 }
