@@ -321,15 +321,29 @@ class AudioscapeActivityFragment : Fragment() {
 
     override fun onPause() {
         super.onPause()
-        mediaPlayer?.let { if (it.isPlaying) it.pause() }
+        // Leader Decision 2: audio is NOT paused here — onPause also fires on a screen
+        // lock, and a lock keeps the activity (and its audio) running. Visuals only.
         _binding?.waveformView?.stop()
         stopNatureSlideshow()
     }
 
+    override fun onStop() {
+        super.onStop()
+        // Leader Decision 2: leaving Noctra (Home / another app) pauses activity audio,
+        // like the activity timer. MainActivity sets isAway before fragments stop.
+        // onResume restarts it on return.
+        if (routineViewModel.isAway.value) {
+            mediaPlayer?.let { if (it.isPlaying) it.pause() }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        // Don't restart audio for a session that expired while the user was away.
+        val sessionLive = routineViewModel.previewMode ||
+            routineViewModel.sessionState.value == RoutineViewModel.SessionState.InProgress
         if (binding.audioPanel.visibility == View.VISIBLE) {
-            mediaPlayer?.let { if (!it.isPlaying) it.start() }
+            if (sessionLive) mediaPlayer?.let { if (!it.isPlaying) it.start() }
             if (binding.waveformView.visibility == View.VISIBLE) {
                 binding.waveformView.start()
             }
