@@ -134,6 +134,20 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
         checkOnboardingStatus(navController, bottomNav)
     }
 
+    override fun onStart() {
+        super.onStart()
+        routineViewModel.onAppReturned()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // FR-2.1: a screen lock is not backgrounding — only stamp away-since when
+        // the screen is on and unlocked (user left Noctra via Home / another app).
+        val pm = getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+        val km = getSystemService(android.content.Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+        routineViewModel.onAppBackgrounded(leftApp = pm.isInteractive && !km.isKeyguardLocked)
+    }
+
     override fun onResume() {
         super.onResume()
         checkMorningAfterCleanup()

@@ -262,6 +262,10 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
             RoutinePersistenceHelper.setActiveSessionId(activeSessionId)
             RoutinePersistenceHelper.setCurrentStepIndex(0)
             RoutinePersistenceHelper.setLastActivityTimestamp(System.currentTimeMillis())
+            // FR-2.1: fresh session — zero elapsed, not away, step 0 starts now.
+            RoutinePersistenceHelper.setInSessionElapsedMillis(0L)
+            RoutinePersistenceHelper.clearAwaySince()
+            RoutinePersistenceHelper.setStepStart(System.currentTimeMillis())
 
             // Pre-populate display so the first activity shows the right time before it starts ticking
             _activitySecondsRemaining.value = DEMO_ACTIVITY_DURATION_SECONDS
@@ -315,6 +319,9 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
                 if (!previewMode) {
                     RoutinePersistenceHelper.setCurrentStepIndex(nextIndex)
                     RoutinePersistenceHelper.setLastActivityTimestamp(System.currentTimeMillis())
+                    // FR-2.1: step-start on every advance; elapsed kept current.
+                    RoutinePersistenceHelper.setStepStart(System.currentTimeMillis())
+                    RoutinePersistenceHelper.setInSessionElapsedMillis(inSessionElapsedMillis())
                 }
 
                 _navigationEvent.emit(NavigationEvent.GoToTransition(nextIndex))
@@ -492,12 +499,45 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
                 RoutinePersistenceHelper.setActiveSessionId(activeSessionId)
                 RoutinePersistenceHelper.setCurrentStepIndex(_currentStepIndex.value)
                 RoutinePersistenceHelper.setLastActivityTimestamp(System.currentTimeMillis())
+                // FR-2.1: step-start on resume; returning ends the away period.
+                // Stored in-session elapsed is deliberately left untouched.
+                RoutinePersistenceHelper.setStepStart(System.currentTimeMillis())
+                RoutinePersistenceHelper.clearAwaySince()
 
                 startSessionTimer()
                 _navigationEvent.emit(NavigationEvent.GoToActivity(_currentStepIndex.value))
             } catch (e: Exception) {
                 android.util.Log.e("StreakDebug", "confirmResume failed", e)
             }
+        }
+    }
+
+    // ─── FR-2.1: session timing persistence (writes only; timers rebuilt in FR-2.3) ───
+
+    private fun inSessionElapsedMillis(): Long =
+        (SESSION_DURATION_SECONDS - _sessionSecondsRemaining.value).coerceAtLeast(0) * 1000L
+
+    /**
+     * MainActivity.onStop. Always persists in-session elapsed. Stamps away-since only
+     * when [leftApp] is true — i.e. the screen is on and unlocked, so the user actually
+     * left Noctra (Home / another app). A screen lock is NOT backgrounding.
+     */
+    fun onAppBackgrounded(leftApp: Boolean) {
+        if (previewMode || _sessionState.value != SessionState.InProgress) return
+        RoutinePersistenceHelper.setInSessionElapsedMillis(inSessionElapsedMillis())
+        if (leftApp) RoutinePersistenceHelper.setAwaySince(System.currentTimeMillis())
+    }
+
+    /**
+     * MainActivity.onStart. Returning within 60 minutes clears away-since and leaves the
+     * stored elapsed as-is (never reset to 60). 60+ minutes is left for FR-2.2/2.3.
+     */
+    fun onAppReturned() {
+        if (previewMode) return
+        val awaySince = RoutinePersistenceHelper.getAwaySince()
+        if (awaySince == 0L) return
+        if (System.currentTimeMillis() - awaySince < SIXTY_MINUTES_MILLIS) {
+            RoutinePersistenceHelper.clearAwaySince()
         }
     }
 

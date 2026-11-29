@@ -26,6 +26,11 @@ object RoutinePersistenceHelper {
     private const val KEY_CURRENT_STEP_INDEX = "current_step_index"
     private const val KEY_LAST_ACTIVITY_TIMESTAMP = "last_activity_timestamp"
 
+    // FR-2.1 — session timing state (so a kill/relaunch doesn't lose the clock)
+    private const val KEY_IN_SESSION_ELAPSED_MS = "in_session_elapsed_ms"
+    private const val KEY_AWAY_SINCE = "away_since"
+    private const val KEY_STEP_START = "step_start"
+
     private lateinit var prefs: SharedPreferences
 
     fun init(context: Context) {
@@ -65,6 +70,43 @@ object RoutinePersistenceHelper {
         return prefs.getLong(KEY_LAST_ACTIVITY_TIMESTAMP, 0L)
     }
 
+    // ─── In-session Elapsed (FR-2.1a) ─────────────────────────────────────
+
+    /** Accumulated time the user has actively spent in the session (excludes time away). */
+    fun setInSessionElapsedMillis(elapsedMillis: Long) {
+        prefs.edit().putLong(KEY_IN_SESSION_ELAPSED_MS, elapsedMillis).apply()
+    }
+
+    fun getInSessionElapsedMillis(): Long {
+        return prefs.getLong(KEY_IN_SESSION_ELAPSED_MS, 0L)
+    }
+
+    // ─── Away-since (FR-2.1b) ─────────────────────────────────────────────
+
+    /** Wall-clock instant the user left Noctra. 0L means "not away". */
+    fun setAwaySince(timestampMillis: Long) {
+        prefs.edit().putLong(KEY_AWAY_SINCE, timestampMillis).apply()
+    }
+
+    fun getAwaySince(): Long {
+        return prefs.getLong(KEY_AWAY_SINCE, 0L)
+    }
+
+    fun clearAwaySince() {
+        prefs.edit().remove(KEY_AWAY_SINCE).apply()
+    }
+
+    // ─── Current Step Start (FR-2.1c) ─────────────────────────────────────
+
+    /** Wall-clock instant the current step began (written on advance and resume). 0L = unset. */
+    fun setStepStart(timestampMillis: Long) {
+        prefs.edit().putLong(KEY_STEP_START, timestampMillis).apply()
+    }
+
+    fun getStepStart(): Long {
+        return prefs.getLong(KEY_STEP_START, 0L)
+    }
+
     // ─── Convenience ──────────────────────────────────────────────────────
 
     /**
@@ -94,6 +136,9 @@ object RoutinePersistenceHelper {
             .remove(KEY_ACTIVE_SESSION_ID)
             .remove(KEY_CURRENT_STEP_INDEX)
             .remove(KEY_LAST_ACTIVITY_TIMESTAMP)
+            .remove(KEY_IN_SESSION_ELAPSED_MS)
+            .remove(KEY_AWAY_SINCE)
+            .remove(KEY_STEP_START)
             .apply()
     }
 }
