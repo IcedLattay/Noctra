@@ -13,8 +13,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import com.noctra.app.databinding.DialogUpdateAvailableBinding
+import com.noctra.app.ui.routine.RoutineViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -49,6 +51,9 @@ class UpdateFlowDialogFragment : DialogFragment() {
         const val TAG = "UpdateFlowDialogFragment"
         private const val ARG_UPDATE = "update_info"
 
+        /** FR-2.4: posted (to the activity's FragmentManager) when the gate dismissed this flow. */
+        const val REQUEST_KEY_WITHHELD = "update_flow_withheld"
+
         fun launch(fragmentManager: FragmentManager, info: UpdateChecker.UpdateInfo) {
             if (fragmentManager.findFragmentByTag(TAG) != null) return
             UpdateFlowDialogFragment().apply {
@@ -71,6 +76,9 @@ class UpdateFlowDialogFragment : DialogFragment() {
 
     private var activeDownloadId = -1L
     private var downloadJob: Job? = null
+
+    // FR-2.4: §2.7 reads §2.1 session state through RoutineViewModel.updatesWithheld.
+    private val routineViewModel: RoutineViewModel by activityViewModels()
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -114,9 +122,31 @@ class UpdateFlowDialogFragment : DialogFragment() {
         binding.btnPositive.setOnClickListener { onPrimary() }
         binding.btnNegative.setOnClickListener { onSecondary() }
 
+        // FR-2.4: while a routine session is actively running (or the resume dialog
+        // owns the screen) this dialog is never shown — not OFFER, not PERMISSION, not
+        // the installer hand-off. StateFlow replays the current value, so a dialog
+        // created during withholding dismisses immediately; one on screen when a
+        // routine starts is dismissed rather than stacked. The download itself is
+        // untouched (DownloadManager keeps going; the id/version are persisted).
+        viewLifecycleOwner.lifecycleScope.launch {
+            routineViewModel.updatesWithheld.collect { if (it) withhold() }
+        }
+        if (withheldNow()) return binding.root // don't restore/render a state we won't show
+
         restoreOrOffer()
         render()
         return binding.root
+    }
+
+    private fun withheldNow(): Boolean = routineViewModel.updatesWithheld.value
+
+    /** Dismiss for FR-2.4 and tell MainActivity this update flow is owed a re-run. */
+    private fun withhold() {
+        if (!isAdded || isRemoving) return
+        downloadJob?.cancel()
+        requireActivity().supportFragmentManager
+            .setFragmentResult(REQUEST_KEY_WITHHELD, Bundle.EMPTY)
+        dismissAllowingStateLoss()
     }
 
     // ─── State entry points ──────────────────────────────────────────────────
@@ -234,6 +264,7 @@ class UpdateFlowDialogFragment : DialogFragment() {
     }
 
     private fun afterVerify() {
+        if (withheldNow()) { withhold(); return } // FR-2.4: no PERMISSION / install prompt mid-session
         if (UpdateInstaller.canInstall(requireContext())) {
             proceedToInstall()
         } else {
@@ -257,6 +288,7 @@ class UpdateFlowDialogFragment : DialogFragment() {
     }
 
     private fun proceedToInstall() {
+        if (withheldNow()) { withhold(); return } // FR-2.4: installing terminates the process
         val ctx = requireContext()
         val file = UpdateInstaller.apkFile(ctx, info.version)
         if (file == null || !file.exists()) {

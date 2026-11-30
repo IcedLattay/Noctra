@@ -39,6 +39,7 @@ import com.noctra.app.update.UpdateInstaller
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentManager
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import com.noctra.app.workers.WindDownNotificationScheduler
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -429,25 +430,61 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
      * (morning popup, resume dialog, ...).
      */
     private fun scheduleUpdateCheck() {
-        lifecycleScope.launch {
-            delay(4_000) // let navigation + first frames settle
+        // FR-2.4: an update flow dismissed because a routine started is owed a re-run
+        // once the deferral clears (the download itself kept going in DownloadManager).
+        supportFragmentManager.setFragmentResultListener(
+            UpdateFlowDialogFragment.REQUEST_KEY_WITHHELD, this
+        ) { _, _ -> startUpdateCheck(initialDelayMs = 0) }
+        startUpdateCheck(initialDelayMs = 4_000) // let navigation + first frames settle
+    }
 
-            // If another dialog owns the screen, give it up to 30s to close.
-            var waited = 0L
-            while (waited < 30_000 && anyDialogShowing()) {
-                delay(3_000)
-                waited += 3_000
-            }
-            if (anyDialogShowing() || isFinishing || isDestroyed) return@launch
+    private var updateCheckJob: kotlinx.coroutines.Job? = null
 
-            when (val result = UpdateChecker.check()) {
-                is UpdateChecker.CheckResult.Available -> {
-                    if (!isFinishing && !isDestroyed) {
-                        UpdateFlowDialogFragment.launch(supportFragmentManager, result.info)
-                    }
+    /**
+     * FR-2.4: while a routine session is actively running (or the resume dialog is
+     * on screen — it wins) there is NO network request and NO dialog; the check waits
+     * for [RoutineViewModel.updatesWithheld] to clear, however long that takes, and
+     * re-verifies right before it asks and again before it shows anything. With no
+     * session active this behaves exactly as before.
+     */
+    private fun startUpdateCheck(initialDelayMs: Long) {
+        if (updateCheckJob?.isActive == true) return
+        updateCheckJob = lifecycleScope.launch {
+            delay(initialDelayMs)
+
+            while (true) {
+                if (isFinishing || isDestroyed) return@launch
+
+                // Deferral first (unbounded), then the existing "don't stack on another
+                // dialog" wait of up to 30s.
+                if (routineViewModel.updatesWithheld.value) {
+                    routineViewModel.updatesWithheld.first { !it }
+                    continue
                 }
-                // UpToDate and Failed are both silent by design.
-                else -> Unit
+                var waited = 0L
+                while (waited < 30_000 && anyDialogShowing()) {
+                    delay(3_000)
+                    waited += 3_000
+                }
+                if (routineViewModel.updatesWithheld.value) continue // became due mid-wait
+                if (anyDialogShowing() || isFinishing || isDestroyed) return@launch
+
+                val result = UpdateChecker.check()
+
+                // A routine may have started (or the resume dialog appeared) while the
+                // request was in flight — never show over it; go back to waiting.
+                if (routineViewModel.updatesWithheld.value) continue
+
+                when (result) {
+                    is UpdateChecker.CheckResult.Available -> {
+                        if (!isFinishing && !isDestroyed) {
+                            UpdateFlowDialogFragment.launch(supportFragmentManager, result.info)
+                        }
+                    }
+                    // UpToDate and Failed are both silent by design.
+                    else -> Unit
+                }
+                return@launch
             }
         }
     }
