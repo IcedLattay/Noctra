@@ -20,6 +20,8 @@ import androidx.navigation.fragment.findNavController
 import com.noctra.app.R
 import com.noctra.app.databinding.FragmentBreathingActivityBinding
 import com.noctra.app.ui.routine.RoutineViewModel
+import com.noctra.app.ui.routine.execution.navigateToRoutineHome
+import com.noctra.app.ui.routine.execution.shouldLeaveRoutineScreens
 import kotlinx.coroutines.launch
 
 /**
@@ -117,8 +119,20 @@ class BreathingActivityFragment : Fragment() {
                 launch {
                     routineViewModel.navigationEvent.collect { handleNavigationEvent(it) }
                 }
+                launch {
+                    routineViewModel.sessionState.collect { state ->
+                        if (routineViewModel.shouldLeaveRoutineScreens(state)) leaveToRoutineHome()
+                    }
+                }
             }
         }
+    }
+
+    /** FR-2.2: session expired or suspended — stop the animation and go to the routine home. */
+    private fun leaveToRoutineHome() {
+        preCountdownTimer?.cancel()
+        stopBreathingAnimation()
+        navigateToRoutineHome()
     }
 
     private fun handleNavigationEvent(event: RoutineViewModel.NavigationEvent) {
@@ -131,6 +145,7 @@ class BreathingActivityFragment : Fragment() {
                 stopBreathingAnimation()
                 findNavController().navigate(R.id.routineCompletionOverlayFragment)
             }
+            is RoutineViewModel.NavigationEvent.GoToHome -> leaveToRoutineHome()
             else -> { /* not for us */ }
         }
     }

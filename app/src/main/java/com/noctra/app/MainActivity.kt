@@ -12,12 +12,10 @@ import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.navigation.NavOptions
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.setupWithNavController
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.noctra.app.data.repository.UserProfileRepository
-import com.noctra.app.data.utils.RoutinePersistenceHelper
 import com.noctra.app.data.supabase.SupabaseClient
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.gotrue.handleDeeplinks
@@ -154,7 +152,9 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
 
     override fun onResume() {
         super.onResume()
-        checkMorningAfterCleanup()
+        // FR-2.2: the old 8-hour morning cleanup is gone (Leader Decision 4). Every
+        // expiry — including an old-app cache with no FR-2.1/2.3 timer values — is
+        // decided by RoutineViewModel.onAppReturned (onStart) before this runs.
         checkResumableRoutine()
     }
 
@@ -223,10 +223,13 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
     private fun showResumeDialogIfNeeded(state: RoutineViewModel.RecoveryState.Resumable) {
         if (supportFragmentManager.findFragmentByTag(ResumeRoutineDialogFragment.TAG) != null) return
 
+        // FR-2.2: same dialog on both process paths. 5–60 min away offers Step 1
+        // plus the reason line; under 5 min (cold start only) the exact step.
         ResumeRoutineDialogFragment.newInstance(
             currentStepIndex = state.stepIndex,
             totalSteps = state.totalSteps,
-            awayMinutes = state.awayMinutes
+            awayMinutes = state.awayMinutes,
+            showReason = state.restartsFromStart
         ).show(supportFragmentManager, ResumeRoutineDialogFragment.TAG)
     }
 
@@ -248,35 +251,6 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
         val navHostFragment = supportFragmentManager
             .findFragmentById(R.id.nav_host) as NavHostFragment
         navHostFragment.navController.navigate(R.id.routineStartFragment)
-    }
-
-    // ─── Morning After Cleanup (task 9/10) ──────────────────────────────────
-
-    private fun checkMorningAfterCleanup() {
-        if (!RoutinePersistenceHelper.hasActiveSession()) return
-
-        val lastActivity = RoutinePersistenceHelper.getLastActivityTimestamp()
-        if (lastActivity == 0L) return
-
-        val gapMillis = System.currentTimeMillis() - lastActivity
-        val eightHoursMillis = 8L * 60 * 60 * 1000
-
-        if (gapMillis > eightHoursMillis) {
-            RoutinePersistenceHelper.clear()
-
-            try {
-                val navHostFragment = supportFragmentManager
-                    .findFragmentById(R.id.nav_host) as NavHostFragment
-                val navController = navHostFragment.navController
-
-                val navOptions = NavOptions.Builder()
-                    .setPopUpTo(navController.graph.id, true)
-                    .build()
-                navController.navigate(R.id.analyticsDashboardFragment, null, navOptions)
-            } catch (e: Exception) {
-                android.util.Log.w("MainActivity", "checkMorningAfterCleanup: navigation skipped (not in main_graph)", e)
-            }
-        }
     }
 
     private fun handleDeeplinks(intent: android.content.Intent?) {
@@ -714,7 +688,8 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
     }
 
     override fun onPreviewResumeDialog() {
-        ResumeRoutineDialogFragment.newInstance(1, 3, 25L)
+        // 25 min away → FR-2.2's 5–60 variant: Step 1 plus the reason line.
+        ResumeRoutineDialogFragment.newInstance(0, 3, 25L, showReason = true)
             .show(supportFragmentManager, "ResumePreview")
     }
 

@@ -393,4 +393,108 @@ class SessionClockTest {
         advance(4 * MIN); c.onLeft()
         assertEquals(4 * MIN, c.awayElapsed())
     }
+
+    // ─── FR-2.2 Leader Decision 3: Warm Shower exception ─────────────────────
+    // RoutineViewModel calls onLeftDuringExemptActivity(stepStart + duration) instead
+    // of onLeft() when the user leaves Noctra while the Warm Shower timer is running.
+
+    private val SHOWER_SEC = 600 // 10-minute Warm Shower
+
+    /** Session started, 6 min in, shower timer started at 6 min, user leaves at 8 min. */
+    private fun leaveDuringShower(): SessionClock {
+        val c = clock()
+        c.start()
+        advance(6 * MIN)
+        c.onActivityTimerStarted()
+        advance(2 * MIN)
+        c.onLeftDuringExemptActivity(RoutinePersistenceHelper.getStepStart() + SHOWER_SEC * SEC)
+        return c
+    }
+
+    @Test
+    fun `LD3 leaving during the shower timer is not away - timers keep running`() {
+        val c = leaveDuringShower()
+        advance(5 * MIN) // 13 min wall clock, shower at 7/10 min
+
+        assertEquals(0L, c.awayElapsed())
+        assertFalse(c.isAwayNow())
+        assertEquals(13 * MIN, c.inSessionElapsed())
+        assertEquals(SHOWER_SEC - 7 * 60, c.activityRemainingSeconds(SHOWER_SEC))
+    }
+
+    @Test
+    fun `LD3 away starts the moment the shower timer ends - then normal rules`() {
+        val c = leaveDuringShower()
+        advance(8 * MIN) // shower ended at 16 min; now 16 min → +0
+        assertEquals(0L, c.awayElapsed())
+        assertEquals(0, c.activityRemainingSeconds(SHOWER_SEC))
+
+        advance(7 * MIN) // 7 min after the shower ended
+        assertTrue(c.isAwayNow())
+        assertEquals(7 * MIN, c.awayElapsed())
+        assertEquals(16 * MIN, c.inSessionElapsed()) // in-session paused at shower end
+    }
+
+    @Test
+    fun `LD3 away reaching 60 minutes after the shower ended expires`() {
+        val c = leaveDuringShower()
+        advance(8 * MIN)                // shower ends
+        advance(60 * MIN - 1 * SEC)
+        assertFalse(c.isExpired())
+        advance(1 * SEC)
+        assertTrue(c.isExpired())
+    }
+
+    @Test
+    fun `LD3 returning before the shower ends continues with no away time`() {
+        val c = leaveDuringShower()
+        advance(3 * MIN) // back at 11 min, shower 5/10
+        c.onReturned()
+
+        assertFalse(c.isAway())
+        assertEquals(11 * MIN, c.inSessionElapsed())
+        assertEquals(SHOWER_SEC - 5 * 60, c.activityRemainingSeconds(SHOWER_SEC))
+        advance(1 * MIN)
+        assertEquals(12 * MIN, c.inSessionElapsed())
+    }
+
+    @Test
+    fun `LD3 returning after the shower ended - activity stays finished, in-session resumes from shower end`() {
+        val c = leaveDuringShower()
+        advance(8 * MIN + 3 * MIN) // 3 min after the shower ended
+        c.onReturned()
+
+        assertEquals(16 * MIN, c.inSessionElapsed())
+        assertEquals(0, c.activityRemainingSeconds(SHOWER_SEC))
+        advance(1 * MIN)
+        assertEquals(17 * MIN, c.inSessionElapsed())
+    }
+
+    @Test
+    fun `LD3 process death during the shower derives the same values`() {
+        val live = leaveDuringShower()
+        advance(11 * MIN) // shower ended 3 min ago; process killed meanwhile
+
+        val relaunched = clock()
+        relaunched.onColdStartPendingDialog() // must not re-stamp away-since
+        assertEquals(live.awayElapsed(), relaunched.awayElapsed())
+        assertEquals(3 * MIN, relaunched.awayElapsed())
+        assertEquals(live.inSessionElapsed(), relaunched.inSessionElapsed())
+
+        // Resume at the exact step: the full shower time is carried (it ended).
+        assertEquals(SHOWER_SEC * SEC, relaunched.resumeAt(exactStep = true))
+        assertEquals(16 * MIN, relaunched.inSessionElapsed())
+    }
+
+    @Test
+    fun `LD3 process death mid-shower carries only the shower time actually elapsed`() {
+        leaveDuringShower()
+        advance(3 * MIN) // shower at 5/10, process killed
+
+        val relaunched = clock()
+        relaunched.onColdStartPendingDialog()
+        assertEquals(0L, relaunched.awayElapsed())
+        assertEquals(5 * MIN, relaunched.resumeAt(exactStep = true))
+        assertEquals(11 * MIN, relaunched.inSessionElapsed())
+    }
 }

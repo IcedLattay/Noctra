@@ -16,6 +16,8 @@ import androidx.navigation.fragment.findNavController
 import com.noctra.app.R
 import com.noctra.app.databinding.FragmentAudioscapeActivityBinding
 import com.noctra.app.ui.routine.RoutineViewModel
+import com.noctra.app.ui.routine.execution.navigateToRoutineHome
+import com.noctra.app.ui.routine.execution.shouldLeaveRoutineScreens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -266,6 +268,19 @@ class AudioscapeActivityFragment : Fragment() {
                 launch {
                     routineViewModel.navigationEvent.collect { handleNavigationEvent(it) }
                 }
+                launch {
+                    routineViewModel.sessionState.collect { state ->
+                        if (routineViewModel.shouldLeaveRoutineScreens(state)) leaveToRoutineHome()
+                    }
+                }
+            }
+        }
+        // Leader Decision 3: Warm Shower's timer can end while the user is still
+        // outside Noctra; isAway then turns true and its audio must stop. Collected
+        // for the view's whole life (not only while STARTED) so it works in the background.
+        viewLifecycleOwner.lifecycleScope.launch {
+            routineViewModel.isAway.collect { away ->
+                if (away) mediaPlayer?.let { if (it.isPlaying) it.pause() }
             }
         }
     }
@@ -282,8 +297,17 @@ class AudioscapeActivityFragment : Fragment() {
                 stopNatureSlideshow()
                 findNavController().navigate(R.id.routineCompletionOverlayFragment)
             }
+            is RoutineViewModel.NavigationEvent.GoToHome -> leaveToRoutineHome()
             else -> {}
         }
+    }
+
+    /** FR-2.2: session expired or suspended — stop media and go to the routine home. */
+    private fun leaveToRoutineHome() {
+        preCountdownTimer?.cancel()
+        stopAudio()
+        stopNatureSlideshow()
+        navigateToRoutineHome()
     }
 
     private fun startAudio() {
