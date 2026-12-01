@@ -102,6 +102,10 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
                     val activities = routineRepository.hydrateActivitySequence(entries)
                     val streak = rewardLedgerRepository.getRewardLedger(userId)?.currentStreak ?: 0
 
+                    // FR-2.3: a cold-start resume (confirmResume) may have started the session
+                    // while this fetch was in flight — never knock a running session back to Ready.
+                    if (_sessionState.value == SessionState.InProgress) return@launch
+
                     // Validate window before completing setup
                     val inWindow = com.noctra.app.utils.RoutineWindowProvider.isTimeInWindow(
                         now = LocalTime.now(),
