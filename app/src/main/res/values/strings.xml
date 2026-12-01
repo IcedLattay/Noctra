@@ -165,4 +165,22 @@
     <!-- Encouragement -->
     <string name="encouragement_sent">Encouragement sent!</string>
     <string name="encouragement_already_sent">You\'ve already sent encouragement today</string>
+
+    <!-- Setup Instructions Screen (FR-5.2, onboarding step 4) -->
+    <string name="setup_instructions_title">Set Up Your Watch</string>
+    <string name="setup_instructions_step_indicator">Step 5 of 5</string>
+    <string name="setup_instructions_intro_title">Connect your watch</string>
+    <string name="setup_instructions_intro_desc">Connect your watch through Gadgetbridge so Noctra can read your sleep, heart rate, and movement.</string>
+    <string name="setup_instructions_continue">Continue</string>
+    <string name="setup_step1_pill">STEP 1</string>
+    <string name="setup_step1_title">Install Gadgetbridge</string>
+    <string name="setup_step1_body">1. Install the F-Droid app store (allow your phone to install unknown apps if asked).\n2. Inside F-Droid, search for and install Gadgetbridge.\n3. After Gadgetbridge is installed, you can uninstall F-Droid.</string>
+    <string name="setup_step2_pill">STEP 2</string>
+    <string name="setup_step2_title">Pair your watch with Gadgetbridge</string>
+    <string name="setup_step2_body">Turn on Bluetooth, open Gadgetbridge, tap the search/plus button, pick your watch from the list, and confirm the pairing on your watch.</string>
+    <string name="setup_step2_open_bluetooth">Open Bluetooth settings</string>
+    <string name="setup_step3_pill">STEP 3</string>
+    <string name="setup_step3_title">Turn on Health Connect export</string>
+    <!-- NEEDS CONFIRMATION: Gadgetbridge menu path -->
+    <string name="setup_step3_body">In Gadgetbridge, open Settings and turn on Health Connect so your sleep data reaches Noctra.</string>
 </resources>
