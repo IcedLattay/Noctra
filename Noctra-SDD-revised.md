@@ -3193,7 +3193,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - RoutinePersistenceHelper
 
-    - The local resume cache in SharedPreferences (routine_persistence_prefs): the active session id, the current step index, and the last activity timestamp. Written when a session starts and on each step advance, read by the recovery check, the home screen's resumable state, and the morning cleanup, and cleared on completion, safety-net expiry, or cleanup. Purely local; the Supabase session row remains the source of truth for status.
+    - The local resume cache in SharedPreferences (routine_persistence_prefs): the active session id, the current step index, and the last activity timestamp, plus three session-timing fields (FR-2.1): accumulated in-session elapsed time, an away-since timestamp (0 means not away), and the current step's start instant, so that a process kill and relaunch does not lose the session clock. Written when a session starts, on each step advance, on backgrounding and on resume, read by the recovery check, the home screen's resumable state, and the morning cleanup, and cleared on completion, safety-net expiry, or cleanup. Purely local; the Supabase session row remains the source of truth for status.
 
     - Type: Singleton object (Kotlin), SharedPreferences
 
@@ -3259,7 +3259,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<Activity>>`
 
-      Role: Sole host activity. Its onCreate registers the resume dialog's result listener and begins observing recoveryState, and its onResume runs the eight-hour morning cleanup that clears an expired resume cache and then calls checkRecoveryState once per process. A Resumable state opens ResumeRoutineDialogFragment, and the reported result calls confirmResume, navigating to the start screen, or declineResume. Startup also re-arms the wind-down alarm for onboarded users, and its connectivity gates use NetworkObserver.checkNow before allowing navigation work.
+      Role: Sole host activity. Its onCreate registers the resume dialog's result listener and begins observing recoveryState, its onStart calls RoutineViewModel.onAppReturned, its onStop calls onAppBackgrounded with leftApp true only when the screen is interactive and the keyguard is not locked, so a screen lock is not treated as leaving Noctra (FR-2.1), and its onResume runs the eight-hour morning cleanup that clears an expired resume cache and then calls checkRecoveryState once per process. A Resumable state opens ResumeRoutineDialogFragment, and the reported result calls confirmResume, navigating to the start screen, or declineResume. Startup also re-arms the wind-down alarm for onboarded users, and its connectivity gates use NetworkObserver.checkNow before allowing navigation work.
 
       Attributes:
 
@@ -3499,7 +3499,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<ViewModel>>`
 
-      Role: An AndroidViewModel shared across the whole execution flow through activityViewModels(). Holds the session data (activities, routineConfigId, currentStreak), the session state, the current step index, and two countdowns: a 60-minute session timer and the current activity's timer. setupSession seeds the data, called by the home screen's Begin or by initializeIfNecessary for deep links, which fetches the active routine, validates the window through RoutineWindowProvider, and reads the current streak. startSession refuses to run outside the window, dates the row through resolveRoutineSessionDate (starts before 4 AM belong to the previous calendar day), inserts the routine_sessions row, writes the start_routine admin log entry, stores the local resume cache, starts the session timer, and emits GoToActivity(0). Activity timers are started by the active fragment through startCurrentActivityTimer; when the timer ends a non-final step advances the index, refreshes the cache, and emits GoToTransition, while the final step waits for the Complete Routine action. onTransitionComplete re-emits GoToActivity after the transition's countdown, and completeSession clears the resume cache, writes the complete_routine admin log entry as the parent for the nested reward ledger deltas, runs RewardCalculationUseCase, marks the session row complete with the reward figures (falling back to calculate when the write fails), and emits GoToCompletion. Recovery: checkRecoveryState, called once per process from MainActivity's onResume, classifies the cache's time gap as over 60 minutes (safety-net cleanup), under 5 minutes (resume at the exact step), or 5 to 60 minutes (resume at the first activity) and exposes Resumable; confirmResume re-hydrates the active routine and continues at the chosen step, declineResume only clears the offer, and safety-net expiry clears the cache and returns home. onLogout clears all per-user session state when Settings signs out.
+      Role: An AndroidViewModel shared across the whole execution flow through activityViewModels(). Holds the session data (activities, routineConfigId, currentStreak), the session state, the current step index, and two countdowns: a 60-minute session timer and the current activity's timer. setupSession seeds the data, called by the home screen's Begin or by initializeIfNecessary for deep links, which fetches the active routine, validates the window through RoutineWindowProvider, and reads the current streak. startSession refuses to run outside the window, dates the row through resolveRoutineSessionDate (starts before 4 AM belong to the previous calendar day), inserts the routine_sessions row, writes the start_routine admin log entry, stores the local resume cache, starts the session timer, and emits GoToActivity(0). Activity timers are started by the active fragment through startCurrentActivityTimer; when the timer ends a non-final step advances the index, refreshes the cache, and emits GoToTransition, while the final step waits for the Complete Routine action. onTransitionComplete re-emits GoToActivity after the transition's countdown, and completeSession clears the resume cache, writes the complete_routine admin log entry as the parent for the nested reward ledger deltas, runs RewardCalculationUseCase, marks the session row complete with the reward figures (falling back to calculate when the write fails), and emits GoToCompletion. Recovery: checkRecoveryState, called once per process from MainActivity's onResume, classifies the cache's time gap as over 60 minutes (safety-net cleanup), under 5 minutes (resume at the exact step), or 5 to 60 minutes (resume at the first activity) and exposes Resumable; confirmResume re-hydrates the active routine and continues at the chosen step, declineResume only clears the offer, and safety-net expiry clears the cache and returns home. Session timing is persisted for later recovery work (FR-2.1, writes only; the in-memory timers are unchanged): onAppBackgrounded(leftApp) saves the in-session elapsed and, only when leftApp is true, stamps away-since; onAppReturned clears away-since when the user returns within 60 minutes and leaves the stored elapsed as it is, while a return after 60 minutes or more is left as it is for now. onLogout clears all per-user session state when Settings signs out.
 
       Attributes:
 
@@ -3657,7 +3657,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<object>>`
 
-      Role: The local resume cache in SharedPreferences (routine_persistence_prefs): the active session id, the current step index, and the last activity timestamp. Written when a session starts and on each step advance, read by the recovery check, the home screen's resumable state, and the morning cleanup, and cleared on completion, safety-net expiry, or cleanup. Purely local; the Supabase session row remains the source of truth for status.
+      Role: The local resume cache in SharedPreferences (routine_persistence_prefs): the active session id, the current step index, and the last activity timestamp, plus three session-timing fields (FR-2.1): accumulated in-session elapsed time, an away-since timestamp (0 means not away), and the current step's start instant, so that a process kill and relaunch does not lose the session clock. Written when a session starts, on each step advance, on backgrounding and on resume, read by the recovery check, the home screen's resumable state, and the morning cleanup, and cleared on completion, safety-net expiry, or cleanup. Purely local; the Supabase session row remains the source of truth for status.
 
       Methods:
 
@@ -3667,6 +3667,13 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `+ getCurrentStepIndex(): Int`
       - `+ setLastActivityTimestamp(timestampMillis: Long)`
       - `+ getLastActivityTimestamp(): Long`
+      - `+ setInSessionElapsedMillis(elapsedMillis: Long)`
+      - `+ getInSessionElapsedMillis(): Long`
+      - `+ setAwaySince(timestampMillis: Long)`
+      - `+ getAwaySince(): Long`
+      - `+ clearAwaySince()`
+      - `+ setStepStart(timestampMillis: Long)`
+      - `+ getStepStart(): Long`
       - `+ hasActiveSession(): Boolean`
       - `+ clear()`
 
@@ -3786,7 +3793,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
     Relationships:
 
-    - `MainActivity → RoutineViewModel`: association (solid open arrow), observes and drives. onCreate wires the dialog result and the recovery observation, onResume calls checkRecoveryState once per process, and the dialog result calls confirmResume, then navigating to the start screen, or declineResume.
+    - `MainActivity → RoutineViewModel`: association (solid open arrow), observes and drives. onCreate wires the dialog result and the recovery observation, onResume calls checkRecoveryState once per process, onStart calls onAppReturned and onStop calls onAppBackgrounded (FR-2.1), and the dialog result calls confirmResume, then navigating to the start screen, or declineResume.
     - `MainActivity → ResumeRoutineDialogFragment`: composition (filled diamond at MainActivity), shows. newInstance carries the Resumable step index, total steps, and minutes away, and the dialog reports Resume or Not Now back through the Fragment Result API.
     - `MainActivity → RoutinePersistenceHelper`: dependency (dashed open arrow), reads and clears. The eight-hour morning cleanup clears an expired resume cache and routes to the analytics dashboard (Section 4.1) when it fires.
     - `MainActivity → WindDownNotificationScheduler`: dependency (dashed open arrow), invokes. The cold-start safety net re-arms the next window alarm for onboarded users.
@@ -3824,7 +3831,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     - `RoutineHomeViewModel → RoutineWindowProvider`: dependency (dashed open arrow), invokes. isTimeInWindow picks InWindow or BeforeWindow and resolveRoutineScreenDate dates tonight's completion check.
     - `WindDownNotificationReceiver → RoutineWindowProvider`: dependency (dashed open arrow), invokes. isTimeInWindow re-checks the window at fire time.
     - `RewardCalculationUseCase → RoutineWindowProvider`: dependency (dashed open arrow), invokes. resolveRoutineSessionDate is the fallback when the session row cannot be read.
-    - `RoutineViewModel → RoutinePersistenceHelper`: dependency (dashed open arrow), writes and reads. The resume cache is written at start and each step advance, read by the recovery check, and cleared on completion and safety-net expiry.
+    - `RoutineViewModel → RoutinePersistenceHelper`: dependency (dashed open arrow), writes and reads. The resume cache is written at start and each step advance, the timing fields are also written on backgrounding and resume, read by the recovery check, and cleared on completion and safety-net expiry.
     - `RoutineHomeViewModel → RoutinePersistenceHelper`: dependency (dashed open arrow), reads. hasActiveSession with the cached step index produce the Resumable state.
     - `WindDownNotificationReceiver → WindDownNotificationScheduler`: dependency (dashed open arrow), invokes. It stamps the fire day, then scheduleNext keeps the one-alarm-per-day chain alive.
     - `WindDownNotificationScheduler → NotificationPreferences`: dependency (dashed open arrow), reads. The cached bedtime and duration seed the next trigger, gated by the wind-down toggle and the last-fire-day guard.
@@ -3890,7 +3897,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     12. RoutineSessionRepository → Supabase PostgREST client: insert() writes the row.
     13. RoutineViewModel → AppLogRepository: logWith(start_routine) writes the admin entry for the session.
     14. AppLogRepository → Supabase PostgREST client: insert() appends the app_log row.
-    15. RoutineViewModel → RoutinePersistenceHelper: setActiveSessionId, setCurrentStepIndex, and setLastActivityTimestamp store the resume cache.
+    15. RoutineViewModel → RoutinePersistenceHelper: setActiveSessionId, setCurrentStepIndex, and setLastActivityTimestamp store the resume cache, and the timing fields are initialised: in-session elapsed 0, away-since cleared, and step-start at now (FR-2.1).
     16. RoutineViewModel → RoutineStartFragment: navigationEvent emits GoToActivity(0) while the sixty-minute session timer runs.
     17. RoutineStartFragment → BreathingActivityFragment: navigateToActivity(0) dispatches by matching the activity label: Slow-Paced Breathing to BreathingActivityFragment, Gratitude Journaling to GratitudeJournalingActivityFragment, Progressive Muscle Relaxation and Bedtime Stretching to GenericTimerActivityFragment, and everything else to AudioscapeActivityFragment.
     Branch, exit: the exit button navigates directly back to Routine Home.
@@ -3902,7 +3909,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     3. RoutineViewModel → BreathingActivityFragment: activitySecondsRemaining emits each second; the fragment renders the countdown and freezes the animation at zero.
     Branch, final step: the timer reaches zero with isLastStep set, no transition follows, and the fragment shows the Complete Routine action (Flow 4).
     4. RoutineViewModel → RoutineViewModel: the timer ends on a non-final step and onActivityComplete() advances the step index.
-    5. RoutineViewModel → RoutinePersistenceHelper: setCurrentStepIndex(index) with setLastActivityTimestamp refreshes the resume cache.
+    5. RoutineViewModel → RoutinePersistenceHelper: setCurrentStepIndex(index) with setLastActivityTimestamp refreshes the resume cache, and setStepStart and setInSessionElapsedMillis record the new step's start instant and the current in-session elapsed (FR-2.1).
     6. RoutineViewModel → BreathingActivityFragment: navigationEvent emits GoToTransition(nextIndex).
     7. BreathingActivityFragment → TimesUpTransitionFragment: the transition hop opens TimesUpTransitionFragment, whose back button is consumed.
     8. TimesUpTransitionFragment → TimesUpTransitionFragment: showTransitionText() keys the encouragement to the finished activity and fills the up-next card with the next activity's illustration, name, and duration through ActivityIllustrations.load; playChime() sounds and startCountdown() drains 5 seconds on the progress ring.
@@ -3952,7 +3959,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     10. MainActivity → RoutineViewModel: confirmResume() re-hydrates the session at the chosen step.
     11. RoutineViewModel → RoutineRepository: getActiveRoutine(userId) with parseActivitySequence and hydrateActivitySequence rebuild the playable activities; a missing routine clears the cache and ends the offer.
     12. RoutineViewModel → RewardLedgerRepository: getRewardLedger(userId) reads the current streak for the re-seeded session.
-    13. RoutineViewModel → RoutinePersistenceHelper: the active session id, chosen step index, and last activity timestamp rewrite the resume cache.
+    13. RoutineViewModel → RoutinePersistenceHelper: the active session id, chosen step index, and last activity timestamp rewrite the resume cache, step-start is set to now and away-since is cleared; the stored in-session elapsed is left untouched (FR-2.1).
     14. MainActivity → RoutineStartFragment: navigateToRoutineStart() opens the start screen, which is already collecting navigation events.
     15. RoutineViewModel → RoutineStartFragment: navigationEvent emits GoToActivity with the chosen step while the session timer restarts.
     16. RoutineStartFragment → BreathingActivityFragment: navigateToActivity dispatches to the chosen step's activity by matching its label (the mapping is in Flow 2).
