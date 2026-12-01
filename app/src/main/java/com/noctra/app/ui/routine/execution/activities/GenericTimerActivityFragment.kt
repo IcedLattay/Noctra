@@ -16,6 +16,7 @@ import androidx.navigation.fragment.findNavController
 import com.noctra.app.R
 import com.noctra.app.databinding.FragmentGenericTimerActivityBinding
 import com.noctra.app.ui.routine.RoutineViewModel
+import com.noctra.app.ui.routine.execution.CountdownPause
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -71,6 +72,8 @@ class GenericTimerActivityFragment : Fragment() {
     private val routineViewModel: RoutineViewModel by activityViewModels()
 
     private var preCountdownTimer: CountDownTimer? = null
+    // FR-2.3: leaving Noctra pauses the pre-countdown; a screen lock does not.
+    private val preCountdownPause = CountdownPause()
     private var frameLoopJob: Job? = null
     private var steps: List<StepperStepConfig> = emptyList()
     private var restLabel: String = "Rest."
@@ -279,9 +282,11 @@ class GenericTimerActivityFragment : Fragment() {
         routineViewModel.startCurrentActivityTimer(totalSeconds)
     }
 
-    private fun startPreCountdown() {
-        preCountdownTimer = object : CountDownTimer((PRE_COUNTDOWN_SECONDS * 1000L) + 500L, 1000L) {
+    private fun startPreCountdown(totalMs: Long = (PRE_COUNTDOWN_SECONDS * 1000L) + 500L) {
+        preCountdownPause.onStarted(totalMs)
+        preCountdownTimer = object : CountDownTimer(totalMs, 1000L) {
             override fun onTick(millisUntilFinished: Long) {
+                preCountdownPause.onTick(millisUntilFinished)
                 if (_binding == null) return
                 val secs = (millisUntilFinished / 1000L).coerceAtMost(PRE_COUNTDOWN_SECONDS)
                 updatePreTimer(secs)
@@ -289,6 +294,8 @@ class GenericTimerActivityFragment : Fragment() {
                 binding.tvPreTimer.setTextColor(ContextCompat.getColor(requireContext(), colorRes))
             }
             override fun onFinish() {
+                preCountdownPause.onFinished()
+                preCountdownTimer = null
                 if (_binding == null) return
                 updatePreTimer(0)
                 showStepPanel()
@@ -466,6 +473,21 @@ class GenericTimerActivityFragment : Fragment() {
             dot.background = drawable
             container.addView(dot)
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // FR-2.3: leaving Noctra pauses the pre-countdown (MainActivity sets isAway
+        // before fragments stop), so it cannot start the activity timer while away.
+        if (preCountdownPause.shouldPauseOnStop(routineViewModel.isAway.value)) {
+            preCountdownTimer?.cancel()
+            preCountdownTimer = null
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        preCountdownPause.takeResume(routineViewModel.isSessionLive)?.let { startPreCountdown(it) }
     }
 
     override fun onDestroyView() {

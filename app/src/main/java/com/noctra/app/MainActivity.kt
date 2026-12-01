@@ -140,12 +140,16 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
     }
 
     override fun onStop() {
-        super.onStop()
-        // FR-2.1: a screen lock is not backgrounding — only stamp away-since when
+        // FR-2.1/2.3: a screen lock is not backgrounding — only stamp away-since when
         // the screen is on and unlocked (user left Noctra via Home / another app).
-        val pm = getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
-        val km = getSystemService(android.content.Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
-        routineViewModel.onAppBackgrounded(leftApp = pm.isInteractive && !km.isKeyguardLocked)
+        // A rotation (configuration change) is neither. Called BEFORE super.onStop()
+        // so fragments' onStop already sees routineViewModel.isAway (activity audio).
+        if (!isChangingConfigurations) {
+            val pm = getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+            val km = getSystemService(android.content.Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+            routineViewModel.onAppBackgrounded(leftApp = pm.isInteractive && !km.isKeyguardLocked)
+        }
+        super.onStop()
     }
 
     override fun onResume() {

@@ -102,6 +102,10 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
                     val activities = routineRepository.hydrateActivitySequence(entries)
                     val streak = rewardLedgerRepository.getRewardLedger(userId)?.currentStreak ?: 0
 
+                    // FR-2.3: a cold-start resume (confirmResume) may have started the session
+                    // while this fetch was in flight — never knock a running session back to Ready.
+                    if (_sessionState.value == SessionState.InProgress) return@launch
+
                     // Validate window before completing setup
                     val inWindow = com.noctra.app.utils.RoutineWindowProvider.isTimeInWindow(
                         now = LocalTime.now(),
@@ -152,6 +156,27 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
     private val _activitySecondsRemaining = MutableStateFlow(0)
     val activitySecondsRemaining: StateFlow<Int> = _activitySecondsRemaining.asStateFlow()
     private var activityTimerJob: Job? = null
+
+    // FR-2.3: both timers are DERIVED from persisted instants via SessionClock; the
+    // tickers below only refresh the displayed values once a second.
+    private val clock = SessionClock()
+
+    /** Duration of the current activity's main timer; 0 = not started for this step. */
+    private var activityDurationSeconds = 0
+
+    /** Activity time already used before a cold start, applied at the next timer start. */
+    private var pendingCarriedActivityMs = 0L
+
+    /** True while the user has left Noctra (Home / another app). Not set by a screen lock. */
+    private val _isAway = MutableStateFlow(false)
+    val isAway: StateFlow<Boolean> = _isAway.asStateFlow()
+
+    /** FR-2.3: a main-timer start requested while away; onAppReturned starts it. */
+    private val deferredTimerStart = DeferredTimerStart()
+
+    /** True while a session is running (or a debug preview is on screen). */
+    val isSessionLive: Boolean
+        get() = previewMode || _sessionState.value == SessionState.InProgress
 
     // ─── Navigation Events ────────────────────────────────────────────────────
 
@@ -211,6 +236,10 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
         _rewardResult.value = null
         activeSessionId = null
         sessionStartTimestamp = ""
+        _isAway.value = false
+        activityDurationSeconds = 0
+        pendingCarriedActivityMs = 0L
+        deferredTimerStart.clear()
     }
 
     fun startSession() {
@@ -262,10 +291,14 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
             RoutinePersistenceHelper.setActiveSessionId(activeSessionId)
             RoutinePersistenceHelper.setCurrentStepIndex(0)
             RoutinePersistenceHelper.setLastActivityTimestamp(System.currentTimeMillis())
-            // FR-2.1: fresh session — zero elapsed, not away, step 0 starts now.
-            RoutinePersistenceHelper.setInSessionElapsedMillis(0L)
-            RoutinePersistenceHelper.clearAwaySince()
-            RoutinePersistenceHelper.setStepStart(System.currentTimeMillis())
+            // FR-2.1/2.3: fresh session — zero elapsed counting from now, not away,
+            // step 0 starts now.
+            clock.start()
+            _isAway.value = false
+            activityDurationSeconds = 0
+            pendingCarriedActivityMs = 0L
+            deferredTimerStart.clear()
+            _sessionSecondsRemaining.value = clock.sessionRemainingSeconds()
 
             // Pre-populate display so the first activity shows the right time before it starts ticking
             _activitySecondsRemaining.value = DEMO_ACTIVITY_DURATION_SECONDS
@@ -290,11 +323,43 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
     fun startCurrentActivityTimer(durationSeconds: Int = DEMO_ACTIVITY_DURATION_SECONDS) {
         if (currentActivity == null) return
         activityTimerJob?.cancel()
-        _activitySecondsRemaining.value = durationSeconds
+
+        if (previewMode) {
+            // Debug preview writes nothing to the resume cache — keep the plain
+            // in-memory countdown there.
+            _activitySecondsRemaining.value = durationSeconds
+            activityTimerJob = viewModelScope.launch {
+                while (_activitySecondsRemaining.value > 0) {
+                    delay(1000)
+                    _activitySecondsRemaining.value--
+                }
+                if (!isLastStep) onActivityComplete()
+            }
+            return
+        }
+
+        // FR-2.3: never start the main timer while the user is away — that would stamp
+        // step-start after away-since and tick behind them. onAppReturned starts it.
+        if (deferredTimerStart.deferIfAway(_isAway.value, durationSeconds)) return
+
+        // FR-2.3: re-stamp step-start now that the main timer actually starts (after
+        // the transition and the 15s pre-countdown). After a cold-start resume, the
+        // activity time already used is carried in so the same remaining time is rebuilt.
+        clock.onActivityTimerStarted(pendingCarriedActivityMs)
+        pendingCarriedActivityMs = 0L
+        activityDurationSeconds = durationSeconds
+        runActivityTicker()
+    }
+
+    /** Refreshes activitySecondsRemaining from step-start once a second (FR-2.3). */
+    private fun runActivityTicker() {
+        activityTimerJob?.cancel()
+        val duration = activityDurationSeconds
+        _activitySecondsRemaining.value = clock.activityRemainingSeconds(duration)
         activityTimerJob = viewModelScope.launch {
             while (_activitySecondsRemaining.value > 0) {
                 delay(1000)
-                _activitySecondsRemaining.value--
+                _activitySecondsRemaining.value = clock.activityRemainingSeconds(duration)
             }
             // Timer ended.
             // If it's NOT the last step, auto-transition to next.
@@ -319,10 +384,10 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
                 if (!previewMode) {
                     RoutinePersistenceHelper.setCurrentStepIndex(nextIndex)
                     RoutinePersistenceHelper.setLastActivityTimestamp(System.currentTimeMillis())
-                    // FR-2.1: step-start on every advance; elapsed kept current.
-                    RoutinePersistenceHelper.setStepStart(System.currentTimeMillis())
-                    RoutinePersistenceHelper.setInSessionElapsedMillis(inSessionElapsedMillis())
+                    // FR-2.1: step-start on every advance; elapsed checkpointed.
+                    clock.onStepAdvanced()
                 }
+                activityDurationSeconds = 0 // next step's timer not started yet
 
                 _navigationEvent.emit(NavigationEvent.GoToTransition(nextIndex))
             }
@@ -362,6 +427,10 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
         _rewardResult.value = null
         activeSessionId = null
         sessionStartTimestamp = ""
+        _isAway.value = false
+        activityDurationSeconds = 0
+        pendingCarriedActivityMs = 0L
+        deferredTimerStart.clear()
     }
 
     // ─── Resume Logic (Recovery) ────────────────────────────────────────────
@@ -490,6 +559,16 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
                 val hydratedActivities = routineRepository.hydrateActivitySequence(entries)
                 val streak = rewardLedgerRepository.getRewardLedger(userId)?.currentStreak ?: 0
 
+                // FR-2.3: either clock may have reached 60 while the dialog was up
+                // (the away clock keeps running until the user is back in the session).
+                // Must be checked before resumeAt(), which ends the away period.
+                if (clock.isExpired()) {
+                    _recoveryState.value = RecoveryState.None
+                    onSafetyNetExpired()
+                    return@launch
+                }
+                val storedStepIndex = RoutinePersistenceHelper.getCurrentStepIndex()
+
                 setupSession(hydratedActivities, activeRoutine.id, streak)
                 activeSessionId = RoutinePersistenceHelper.getActiveSessionId() // may be null — see Flag 1
                 _currentStepIndex.value = pendingResumeStepIndex.coerceIn(0, hydratedActivities.size - 1)
@@ -499,10 +578,16 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
                 RoutinePersistenceHelper.setActiveSessionId(activeSessionId)
                 RoutinePersistenceHelper.setCurrentStepIndex(_currentStepIndex.value)
                 RoutinePersistenceHelper.setLastActivityTimestamp(System.currentTimeMillis())
-                // FR-2.1: step-start on resume; returning ends the away period.
-                // Stored in-session elapsed is deliberately left untouched.
-                RoutinePersistenceHelper.setStepStart(System.currentTimeMillis())
-                RoutinePersistenceHelper.clearAwaySince()
+                // FR-2.1/2.3: resume ends the away period, the in-session clock restarts
+                // from the stored elapsed (never 60), and step-start is written. Resuming
+                // the exact step carries the activity time already used, so the timer is
+                // rebuilt rather than restarted; any other step starts fresh.
+                pendingCarriedActivityMs = clock.resumeAt(
+                    exactStep = _currentStepIndex.value == storedStepIndex
+                )
+                activityDurationSeconds = 0
+                _isAway.value = false
+                deferredTimerStart.clear()
 
                 startSessionTimer()
                 _navigationEvent.emit(NavigationEvent.GoToActivity(_currentStepIndex.value))
@@ -512,33 +597,68 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // ─── FR-2.1: session timing persistence (writes only; timers rebuilt in FR-2.3) ───
-
-    private fun inSessionElapsedMillis(): Long =
-        (SESSION_DURATION_SECONDS - _sessionSecondsRemaining.value).coerceAtLeast(0) * 1000L
+    // ─── FR-2.1 / FR-2.3: backgrounding and return ───────────────────────────
 
     /**
-     * MainActivity.onStop. Always persists in-session elapsed. Stamps away-since only
-     * when [leftApp] is true — i.e. the screen is on and unlocked, so the user actually
-     * left Noctra (Home / another app). A screen lock is NOT backgrounding.
+     * MainActivity.onStop (called before super.onStop so fragments already see [isAway]).
+     *
+     * [leftApp] true — the screen is on and unlocked, so the user left Noctra (Home /
+     * another app): in-session elapsed is frozen and away-since stamped; the session
+     * ticker, the activity timer and (via [isAway]) activity audio all pause.
+     *
+     * [leftApp] false — screen lock (Leader Decision 1/2): NOT backgrounding. The
+     * in-session clock, activity timer and audio keep running; elapsed is checkpointed.
      */
     fun onAppBackgrounded(leftApp: Boolean) {
         if (previewMode || _sessionState.value != SessionState.InProgress) return
-        RoutinePersistenceHelper.setInSessionElapsedMillis(inSessionElapsedMillis())
-        if (leftApp) RoutinePersistenceHelper.setAwaySince(System.currentTimeMillis())
+        if (leftApp) {
+            clock.onLeft()
+            sessionTimerJob?.cancel()
+            activityTimerJob?.cancel()
+            sessionTimerJob = null
+            activityTimerJob = null
+            _isAway.value = true
+        } else {
+            clock.onLocked()
+        }
     }
 
     /**
-     * MainActivity.onStart. Returning within 60 minutes clears away-since and leaves the
-     * stored elapsed as-is (never reset to 60). 60+ minutes is left for FR-2.2/2.3.
+     * MainActivity.onStart — runs before onResume's checkRecoveryState.
+     *
+     * Live session: if either clock reached 60 minutes the session is destroyed;
+     * otherwise the away clock resets, step-start shifts forward by the time away
+     * (the activity resumes where it paused) and both tickers restart from the
+     * persisted values — the in-session counter from the stored elapsed, never 60.
+     *
+     * Cold start (cached session, nothing live in memory): if either clock already
+     * reached 60 the cache is cleared synchronously, so recovery finds nothing.
+     * Otherwise the session waits for the resume dialog, counting as away meanwhile.
      */
     fun onAppReturned() {
         if (previewMode) return
-        val awaySince = RoutinePersistenceHelper.getAwaySince()
-        if (awaySince == 0L) return
-        if (System.currentTimeMillis() - awaySince < SIXTY_MINUTES_MILLIS) {
-            RoutinePersistenceHelper.clearAwaySince()
+        if (_sessionState.value == SessionState.InProgress) {
+            if (clock.isExpired()) {
+                onSafetyNetExpired()
+                return
+            }
+            if (!clock.isAway()) return // e.g. returning from a screen lock
+            clock.onReturned()
+            _isAway.value = false
+            startSessionTimer()
+            // A main timer asked to start while away starts now, from the return.
+            val deferred = deferredTimerStart.take()
+            if (deferred != null) startCurrentActivityTimer(deferred)
+            else if (activityDurationSeconds > 0) runActivityTicker()
+            return
         }
+        if (!RoutinePersistenceHelper.hasActiveSession()) return
+        if (clock.isExpired()) {
+            // FR-2.2 must add: no resume dialog + explanation on routine home.
+            RoutinePersistenceHelper.clear()
+            return
+        }
+        clock.onColdStartPendingDialog()
     }
 
     /**
@@ -621,19 +741,23 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * FR-2.3: the in-session timer. Not a countdown — every tick re-derives the
+     * remaining time from the persisted clock (stored elapsed + anchor), so it is
+     * correct after a return, a cold start, or ticks delayed by Doze during a lock.
+     */
     private fun startSessionTimer() {
         sessionTimerJob?.cancel()
+        _sessionSecondsRemaining.value = clock.sessionRemainingSeconds()
         sessionTimerJob = viewModelScope.launch {
-            while (_sessionSecondsRemaining.value > 0) {
+            while (!clock.isExpired()) {
                 delay(1000)
-                _sessionSecondsRemaining.value--
+                _sessionSecondsRemaining.value = clock.sessionRemainingSeconds()
             }
-            // Safety Net Watchdog: the 60-minute session timer has expired
-            // without the user finishing or explicitly resuming. Mark the
-            // session as abandoned (both remotely and in the local cache)
-            // rather than leaving it silently stuck as "in progress."
+            // Safety Net Watchdog: 60 minutes of in-session time used without the
+            // user finishing. Mark the session abandoned rather than leaving it
+            // silently stuck as "in progress."
             onSafetyNetExpired()
-            cancelAllTimers()
         }
     }
 
@@ -650,9 +774,18 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
      * as a resumable session indefinitely.
      */
     private fun onSafetyNetExpired() {
+        // FR-2.3: one path for BOTH expiries (in-session 60 or away 60). Cache clear
+        // and state change are synchronous so a recovery check running right after
+        // (onStart → onResume) can never see the destroyed session.
+        // FR-2.2 must add: the explanation on routine home for an away expiry.
+        cancelAllTimers()
+        RoutinePersistenceHelper.clear()
+        _sessionState.value = SessionState.Exited
+        _isAway.value = false
+        activityDurationSeconds = 0
+        pendingCarriedActivityMs = 0L
+        deferredTimerStart.clear()
         viewModelScope.launch {
-            RoutinePersistenceHelper.clear()
-            _sessionState.value = SessionState.Exited
             _navigationEvent.emit(NavigationEvent.GoToHome)
         }
     }

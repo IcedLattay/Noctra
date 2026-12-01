@@ -20,6 +20,7 @@ import androidx.navigation.fragment.findNavController
 import com.noctra.app.R
 import com.noctra.app.databinding.FragmentBreathingActivityBinding
 import com.noctra.app.ui.routine.RoutineViewModel
+import com.noctra.app.ui.routine.execution.CountdownPause
 import kotlinx.coroutines.launch
 
 /**
@@ -43,6 +44,8 @@ class BreathingActivityFragment : Fragment() {
 
     // Pre-countdown is a local 15s warm-up. VM doesn't know about it.
     private var preCountdownTimer: CountDownTimer? = null
+    // FR-2.3: leaving Noctra pauses the pre-countdown; a screen lock does not.
+    private val preCountdownPause = CountdownPause()
 
     private var breathingAnimatorSet: AnimatorSet? = null
     private var isBreathingRunning = false
@@ -154,10 +157,11 @@ class BreathingActivityFragment : Fragment() {
 
     // ─── Pre-countdown ────────────────────────────────────────────────────────
 
-    private fun startPreCountdown() {
-        val totalDurationMillis = (PRE_COUNTDOWN_SECONDS * 1000L) + 500L
+    private fun startPreCountdown(totalDurationMillis: Long = (PRE_COUNTDOWN_SECONDS * 1000L) + 500L) {
+        preCountdownPause.onStarted(totalDurationMillis)
         preCountdownTimer = object : CountDownTimer(totalDurationMillis, 1000L) {
             override fun onTick(millisUntilFinished: Long) {
+                preCountdownPause.onTick(millisUntilFinished)
                 val secs = millisUntilFinished / 1000L
                 val display = if (secs > PRE_COUNTDOWN_SECONDS) PRE_COUNTDOWN_SECONDS else secs
                 updatePreTimer(display)
@@ -165,6 +169,8 @@ class BreathingActivityFragment : Fragment() {
                 binding.tvPreTimer.setTextColor(ContextCompat.getColor(requireContext(), colorRes))
             }
             override fun onFinish() {
+                preCountdownPause.onFinished()
+                preCountdownTimer = null
                 updatePreTimer(0)
                 showBreathingPanel()
             }
@@ -260,6 +266,21 @@ class BreathingActivityFragment : Fragment() {
         isBreathingRunning = false
         breathingAnimatorSet?.cancel()
         breathingAnimatorSet = null
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // FR-2.3: leaving Noctra pauses the pre-countdown (MainActivity sets isAway
+        // before fragments stop), so it cannot start the activity timer while away.
+        if (preCountdownPause.shouldPauseOnStop(routineViewModel.isAway.value)) {
+            preCountdownTimer?.cancel()
+            preCountdownTimer = null
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        preCountdownPause.takeResume(routineViewModel.isSessionLive)?.let { startPreCountdown(it) }
     }
 
     override fun onDestroyView() {
