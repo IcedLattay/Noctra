@@ -582,11 +582,7 @@ Noctra is distributed outside the Play Store, so the application includes a self
 
 **UpdateChecker** queries the GitHub Releases API (api.github.com/repos/IcedLattay/Noctra/releases/latest), parses the release payload with Kotlin Serialization, and selects the newest APK asset plus its optional companion checksum asset (Noctra-X.Y.apk.sha256). It returns one of three results: Available (a version newer than the installed one), UpToDate, or Failed. The check runs a few seconds after launch so it does not compete with startup navigation, waits while another dialog is on screen (up to 30 seconds), and treats every failure mode (offline, DNS, timeout, malformed payload) identically and silently: a GitHub outage never produces a user-visible message.
 
-**Deferral while a routine runs (FR-2.4).** No update check, offer or install prompt appears while a routine session is actively running; this is the one place where §2.7 depends on §2.1 session state, a genuine structure change (UpdateChecker's caller and UpdateFlowDialogFragment now depend on routine state). The rule is a single pure function, UpdateGate.isWithheld, fed by RoutineViewModel.updatesWithheld, which is true while the live session is InProgress (including Warm Shower with the user outside Noctra) or while the resume dialog is being offered or on screen. It is deliberately not RoutinePersistenceHelper.hasActiveSession() alone: that only says a resume cache exists, which is also true on a cold start, while the resume dialog is up, and after "Not Now". Deferral therefore ends on completion, on either 60-minute expiry, on process termination, and when the resume dialog is offered; "Resume" makes it apply again. The resume dialog wins: an update that becomes due while it is up waits until it is dismissed, and the two never stack. MainActivity's update check waits on the gate before making any request to GitHub and again before showing anything, and UpdateChecker itself stays stateless. The DownloadManager transfer is not deferred, because a background download harms nothing and only the install prompt terminates the process.
-
-**Install survival (FR-2.5).** An update installed during a routine loses nothing: the resume cache is SharedPreferences, and no code reacts to a version change or clears state on the first launch after an update. This is covered by the regression test UpdateInstallRegressionTest (all cache fields, the FR-2.2 resume buckets and the PENDING-neutral guards); the real-install parts are checked by hand with refactor-docs/fr-2.5-device-test.md.
-
-**UpdateFlowDialogFragment** implements the update dialog as a DialogFragment with a five-state machine: OFFER (version details, update / later), DOWNLOADING (progress), VERIFYING (brief checksum check), PERMISSION (install-unknown-apps grant), and ERROR. It is a DialogFragment rather than a plain AlertDialog so the flow survives configuration changes, and it persists the current download id and version so a dismissed dialog can re-attach to an in-flight or finished download instead of restarting it. Button visibility and labels are state-driven; there are no interactive buttons during DOWNLOADING and VERIFYING. FR-2.4: the dialog observes RoutineViewModel.updatesWithheld and is barred from OFFER and PERMISSION (and from handing the APK to the installer) while a session is actively running. A dialog created in that window dismisses immediately, and one on screen when a routine starts is dismissed rather than stacked; the download keeps running in DownloadManager. On a gate dismissal it reports through the Fragment Result API so MainActivity re-runs the check once the deferral clears, which re-attaches to the download or goes straight to verification.
+**UpdateFlowDialogFragment** implements the update dialog as a DialogFragment with a five-state machine: OFFER (version details, update / later), DOWNLOADING (progress), VERIFYING (brief checksum check), PERMISSION (install-unknown-apps grant), and ERROR. It is a DialogFragment rather than a plain AlertDialog so the flow survives configuration changes, and it persists the current download id and version so a dismissed dialog can re-attach to an in-flight or finished download instead of restarting it. Button visibility and labels are state-driven; there are no interactive buttons during DOWNLOADING and VERIFYING.
 
 **UpdateInstaller** performs the download and installation. Downloads go through Android's system DownloadManager, which survives the app being backgrounded, resumes dropped connections, and queues on flaky networks, into the app-specific external files directory (no storage permission required). After download it verifies SHA-256 against the release's checksum asset under the following degradation rules: a missing checksum asset or an unfetchable checksum skips verification (release without published checksum), while a mismatch deletes the download and raises an error state. On success the APK is handed to the system package installer (the app holds REQUEST_INSTALL_PACKAGES). Installation is not silent; the user confirms through the dialog, and no update is installed without that confirmation.
 
@@ -1494,19 +1490,19 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - ActivityLibraryFragment
 
-    - Second onboarding step, and also the entry screen of the Edit Routine flow in main_graph (editMode=true) and the read-only preview flow (previewMode). Renders every activity_library entry in a two-column GridLayoutManager RecyclerView whose last card spans the full row when the item count is odd. Each card shows the label and illustration; tapping toggles the selection through OnboardingViewModel.toggleActivity, which allows one to three activities (FR-1.1). Selected cards get a highlighted stroke and a check badge; cards are never click-blocked, so once three are chosen a tap on an unselected card shows a visible "max reached" snackbar instead of doing nothing. A live banner reports the selection progress ("choose 1–3") and switches to a max-reached state at three. The info button on a card opens ActivityInfoDialogFragment. Continue is disabled until at least one activity is selected (one to three enable it), then copies the selection into the ordered list (confirmSelectionAndProceed), records onboarding step 2 and the draft (onboarding mode only), and navigates to RoutineSequencingFragment. An inline error text is shown if the library fetch fails. In onboarding mode the back button is hidden to keep the flow one-way; in edit mode a back button and the system back-press callback both cancel the edit by discarding the ViewModel's edit state and popping back. Edit mode first preloads the active routine and the profile's bedtime into the ViewModel; preview mode hides Continue so no write path is reachable.
+    - Second onboarding step, and also the entry screen of the Edit Routine flow in main_graph (editMode=true) and the read-only preview flow (previewMode). Renders every activity_library entry in a two-column GridLayoutManager RecyclerView whose last card spans the full row when the item count is odd. Each card shows the label and illustration; tapping toggles the selection through OnboardingViewModel.toggleActivity, capped at three activities. Selected cards get a highlighted stroke and a check badge; once three are chosen, taps on unselected cards are blocked while their appearance stays unchanged. A live banner reports the selection progress. The info button on a card opens ActivityInfoDialogFragment. Continue is disabled until exactly three activities are selected, then copies the selection into the ordered list (confirmSelectionAndProceed), records onboarding step 2 and the draft (onboarding mode only), and navigates to RoutineSequencingFragment. An inline error text is shown if the library fetch fails. In onboarding mode the back button is hidden to keep the flow one-way; in edit mode a back button and the system back-press callback both cancel the edit by discarding the ViewModel's edit state and popping back. Edit mode first preloads the active routine and the profile's bedtime into the ViewModel; preview mode hides Continue so no write path is reachable.
 
     - Type: Fragment (Kotlin), RecyclerView with DiffUtil ListAdapter
 
   - ActivityGridAdapter
 
-    - ListAdapter that renders a single activity card: label, illustration, and check badge. bind() applies the selected stroke and check badge. Cards are always clickable; when three activities are already chosen, a tap on an unselected card still reaches toggleActivity, which raises the visible "max reached" message (FR-1.1) rather than being silently blocked.
+    - ListAdapter that renders a single activity card: label, illustration, and check badge. bind() applies the selected stroke and check badge, and when three activities are already chosen it blocks clicks on unselected cards without altering their visuals.
 
     - Type: RecyclerView ListAdapter (Kotlin)
 
   - RoutineSequencingFragment
 
-    - Third onboarding step, and the second screen of the Edit Routine flow. Renders the ordered activities in a vertical RecyclerView: step number, label, duration, and illustration per row, with move up and move down chevron buttons and a long-press drag gesture (ItemTouchHelper) for reordering. Every reorder calls OnboardingViewModel.reorderActivities; the ViewModel flow re-submits the list so DiffUtil animates the move, and the drag is clamped to stay inside the list. The total routine duration is displayed below the list. Confirm is enabled whenever the list holds one to three activities (FR-1.1). The Confirm button behaves by mode: in onboarding it records step 3 and the draft, then navigates to the Health Connect education screen; in edit mode it invokes OnboardingViewModel.saveEditedRoutine, ignores further taps while saving, shows a toast on failure, and on success pops back to RoutineHomeFragment, which re-reads the saved routine on resume. Preview mode hides Confirm and loads the active routine read-only.
+    - Third onboarding step, and the second screen of the Edit Routine flow. Renders the ordered activities in a vertical RecyclerView: step number, label, duration, and illustration per row, with move up and move down chevron buttons and a long-press drag gesture (ItemTouchHelper) for reordering. Every reorder calls OnboardingViewModel.reorderActivities; the ViewModel flow re-submits the list so DiffUtil animates the move, and the drag is clamped to stay inside the list. The total routine duration is displayed below the list. The Confirm button behaves by mode: in onboarding it records step 3 and the draft, then navigates to the Health Connect education screen; in edit mode it invokes OnboardingViewModel.saveEditedRoutine, ignores further taps while saving, shows a toast on failure, and on success pops back to RoutineHomeFragment, which re-reads the saved routine on resume. Preview mode hides Confirm and loads the active routine read-only.
 
     - Type: Fragment (Kotlin), RecyclerView with ItemTouchHelper
 
@@ -1533,7 +1529,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - OnboardingViewModel
 
-    - Scoped to the root navigation graph via navGraphViewModels(R.id.nav_graph), so one instance is shared by the onboarding screens and the Edit Routine copies in main_graph; it outlives the onboarding flow and resetEditSession() clears leftover edit state. Holds targetBedtime (default "22:00"), selectedActivities, and orderedActivities as StateFlows, plus isEditMode and a saveState (Idle, Saving, Saved, Error). Also exposes maxReachedEvents, a SharedFlow emitted when a fourth activity is tapped at the cap. Operations: setBedtime; toggleActivity (one to three activities; a fourth is refused and emits maxReachedEvents, using the shared ActivitySelectionRules bound); confirmSelectionAndProceed; reorderActivities; getActivitySequence (maps the ordered list to RoutineActivityEntry rows with 1-based order); getTotalDurationMinutes; loadExistingRoutine (edit preload); updateStep (persists onboarding_step for cold-start resume mapping); saveDraft and restoreDraftIfEmpty (restores once per ViewModel lifetime, no-op when state already exists, skipped in edit mode); saveEditedRoutine (deactivates the old configuration and inserts the new active one through RoutineRepository.updateRoutineConfiguration, guarded against double taps); resetSaveState; resetEditSession; and previewActiveRoutine for the read-only preview flow.
+    - Scoped to the root navigation graph via navGraphViewModels(R.id.nav_graph), so one instance is shared by the onboarding screens and the Edit Routine copies in main_graph; it outlives the onboarding flow and resetEditSession() clears leftover edit state. Holds targetBedtime (default "22:00"), selectedActivities, and orderedActivities as StateFlows, plus isEditMode and a saveState (Idle, Saving, Saved, Error). Operations: setBedtime; toggleActivity (maximum three); confirmSelectionAndProceed; reorderActivities; getActivitySequence (maps the ordered list to RoutineActivityEntry rows with 1-based order); getTotalDurationMinutes; loadExistingRoutine (edit preload); updateStep (persists onboarding_step for cold-start resume mapping); saveDraft and restoreDraftIfEmpty (restores once per ViewModel lifetime, no-op when state already exists, skipped in edit mode); saveEditedRoutine (deactivates the old configuration and inserts the new active one through RoutineRepository.updateRoutineConfiguration, guarded against double taps); resetSaveState; resetEditSession; and previewActiveRoutine for the read-only preview flow.
 
     - Type: ViewModel (Kotlin), scoped via navGraphViewModels on the root graph
 
@@ -1593,7 +1589,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<Fragment>>`
 
-      Role: Second onboarding step and the entry point of the Edit Routine and read-only preview flows. Loads the activity library through RoutineRepository into the two-column grid, with card taps toggling selection through toggleActivity (one to three activities, with a "max reached" snackbar on a fourth tap); edit mode first preloads the active routine and the profile's bedtime. Continue confirms the selection into the ordered list, records onboarding step 2 and the draft in onboarding mode, and navigates to RoutineSequencingFragment; in edit mode a back button and the system back press both discard the edit session.
+      Role: Second onboarding step and the entry point of the Edit Routine and read-only preview flows. Loads the activity library through RoutineRepository into the two-column grid, with card taps toggling selection through toggleActivity (capped at three); edit mode first preloads the active routine and the profile's bedtime. Continue confirms the selection into the ordered list, records onboarding step 2 and the draft in onboarding mode, and navigates to RoutineSequencingFragment; in edit mode a back button and the system back press both discard the edit session.
 
       Methods:
 
@@ -1611,7 +1607,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<ListAdapter>>`
 
-      Role: ListAdapter rendering one activity card with its label, illustration, and check badge. bind() applies the selected stroke and check badge; cards are never click-blocked, so a tap at three chosen still reports through the click callback and surfaces the "max reached" message. Card taps report through onActivityClick into toggleActivity; info taps report through onInfoClick back to the fragment.
+      Role: ListAdapter rendering one activity card with its label, illustration, and check badge. bind() applies the selected stroke and check badge, and when three activities are chosen it blocks clicks on unselected cards without changing their look. Card taps report through onActivityClick into toggleActivity; info taps report through onInfoClick back to the fragment.
 
       Attributes:
 
@@ -1888,9 +1884,9 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     2. ActivityLibraryFragment → RoutineRepository: getActivityLibrary() returns the seeded activity list.
     3. ActivityLibraryFragment → ActivityGridAdapter: submitList() renders each card with its label, illustration, and check badge.
     4. ActivityGridAdapter → ActivityIllustrations: load(imageView, label) resolves each card's picture, falling back to the placeholder.
-    5. User → ActivityGridAdapter: tap a card to select or deselect it; once three are selected, a tap on an unselected card shows a "max reached" message.
-    6. ActivityGridAdapter → OnboardingViewModel: onActivityClick invokes toggleActivity(activity), which accepts one to three activities and emits maxReachedEvents on a fourth.
-    7. OnboardingViewModel → ActivityLibraryFragment: selectedActivities emits; the banner, the progress segments, and the adapter's selected set update, and Continue enables at one to three selected.
+    5. User → ActivityGridAdapter: tap a card to select or deselect it; once three are selected, taps on unselected cards are blocked.
+    6. ActivityGridAdapter → OnboardingViewModel: onActivityClick invokes toggleActivity(activity), capped at three.
+    7. OnboardingViewModel → ActivityLibraryFragment: selectedActivities emits; the banner, the progress segments, and the adapter's selected set update, and Continue enables at exactly three.
     8. User → ActivityLibraryFragment: tap Continue.
     9. ActivityLibraryFragment → OnboardingViewModel: confirmSelectionAndProceed() copies the selection into the ordered list; updateStep(userId, 2) and saveDraft(userId) record step 2 and the draft.
     10. OnboardingViewModel → UserProfileRepository: updateOnboardingStep(userId, 2) and saveDraft(userId, bedtime, activityIds) persist.
@@ -1908,7 +1904,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     7. RoutineSequencingAdapter → RoutineSequencingFragment: onMove reports the chevron move; the long-press drag converges on the same moveItem(from, to).
     8. RoutineSequencingFragment → OnboardingViewModel: reorderActivities(from, to) moves the entry.
     9. OnboardingViewModel → RoutineSequencingFragment: emit the updated list; DiffUtil animates the move, the step numbers renumber, and the total duration updates.
-    10. User → RoutineSequencingFragment: tap Confirm, enabled when one to three activities are in the list.
+    10. User → RoutineSequencingFragment: tap Confirm, enabled only when exactly three activities are in the list.
     11. RoutineSequencingFragment → OnboardingViewModel: updateStep(userId, 3) and saveDraft(userId) record step 3 and the draft.
     12. OnboardingViewModel → UserProfileRepository: updateOnboardingStep(userId, 3) and saveDraft(userId, bedtime, activityIds) persist.
     13. RoutineSequencingFragment → RoutineSequencingFragment: Confirm navigates to the Health Connect education screen, the first screen of Section 1.3.
@@ -1957,7 +1953,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     8. ActivityLibraryFragment → RoutineRepository: getActivityLibrary() returns the seeded activity list.
     9. ActivityLibraryFragment → ActivityGridAdapter: submitList() renders the grid cards.
     10. User → ActivityGridAdapter: tap cards to change the selection.
-    11. ActivityGridAdapter → OnboardingViewModel: onActivityClick invokes toggleActivity(activity), which accepts one to three activities and emits maxReachedEvents on a fourth.
+    11. ActivityGridAdapter → OnboardingViewModel: onActivityClick invokes toggleActivity(activity), capped at three.
     12. User → ActivityLibraryFragment: tap Continue to proceed to Edit Order.
     13. ActivityLibraryFragment → OnboardingViewModel: confirmSelectionAndProceed() copies the selection; edit mode writes no step or draft.
     14. ActivityLibraryFragment → RoutineSequencingFragment: Continue navigates to Edit Order, the main_graph copy of the arrange screen.
@@ -3080,7 +3076,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - RoutineHomeFragment
 
-    - The Routine tab root. Renders one of several states driven by RoutineHomeViewModel: offline (a full-screen retry view), no routine (an empty state prompting setup), before window (activity cards, the streak count, a window hint showing when the routine opens, and an Edit Routine button), in window (activity cards and a Begin Routine button), resumable (activity cards and a Resume Routine button showing the step position), and completed (a celebration card with the streak). The activity cards are inflated directly into an equal-weight column, each showing the step number, label, duration, and description, with a long press opening ActivityInfoDialogFragment. Begin sets up the session in RoutineViewModel and navigates to RoutineStartFragment; Resume calls confirmResume() before navigating; Edit enters the routine edit flow from Section 1.2. The Resume button's step comes from RoutineViewModel.resumeStepForHome(), which applies FR-2.2's return rule to the current time away (the cached step under 5 minutes, otherwise Step 1), so the button never offers a mid-sequence resume it will not honour. FR-2.2: when a routine ended without a resume dialog, a dismissible banner above the cards explains why: "Your last routine ended because you were away for over an hour. You can start fresh next time." after 60 minutes away, or "Your last routine ended because it ran past the 60-minute limit. You can start fresh next time." after 60 minutes of in-session use. It reads RoutineViewModel.endedNotice and stays until the user taps its close button or a new routine starts; it is held in memory, so a process death before the user opens the Routine tab drops it. The state refreshes on every resume, and the offline state is pushed live when connectivity drops.
+    - The Routine tab root. Renders one of several states driven by RoutineHomeViewModel: offline (a full-screen retry view), no routine (an empty state prompting setup), before window (activity cards, the streak count, a window hint showing when the routine opens, and an Edit Routine button), in window (activity cards and a Begin Routine button), resumable (activity cards and a Resume Routine button showing the step position), and completed (a celebration card with the streak). The activity cards are inflated directly into an equal-weight column, each showing the step number, label, duration, and description, with a long press opening ActivityInfoDialogFragment. Begin sets up the session in RoutineViewModel and navigates to RoutineStartFragment; Resume calls confirmResume() before navigating; Edit enters the routine edit flow from Section 1.2. The state refreshes on every resume, and the offline state is pushed live when connectivity drops.
 
     - Type: Fragment (Kotlin)
 
@@ -3104,7 +3100,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - AudioscapeActivityFragment
 
-    - Serves six activities through three visual variants sharing the same 15-second pre-countdown, main timer, and transition skeleton. The waveform variant (White/Pink Noise, Low-Stimulus Audio Listening) plays bundled audio with an animated waveform; the nature variant (Mindfulness) crossfades a slideshow of scenery images every 10 seconds over ambient audio; the plain variant (Reading, Bedtime To-Do List Writing, Warm Shower) shows an illustration without a waveform. Audio comes from res/raw per activity label; Reading and the to-do activity have no audio. Audio pauses whenever RoutineViewModel.isAway turns true, collected for the view's whole life rather than only while started, so that Warm Shower's audio stops when its timer ends while the user is still outside Noctra (leader decision 3, FR-2.2).
+    - Serves six activities through three visual variants sharing the same 15-second pre-countdown, main timer, and transition skeleton. The waveform variant (White/Pink Noise, Low-Stimulus Audio Listening) plays bundled audio with an animated waveform; the nature variant (Mindfulness) crossfades a slideshow of scenery images every 10 seconds over ambient audio; the plain variant (Reading, Bedtime To-Do List Writing, Warm Shower) shows an illustration without a waveform. Audio comes from res/raw per activity label; Reading and the to-do activity have no audio.
 
     - Type: Fragment (Kotlin), MediaPlayer
 
@@ -3132,12 +3128,6 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
     - Type: Fragment (Kotlin)
 
-  - Leaving the routine screens after an expiry (FR-2.2)
-
-    - The four activity fragments and TimesUpTransitionFragment return to the routine home when the session ends or is suspended. Each one handles NavigationEvent.GoToHome and also watches sessionState for Exited or Suspended, outside preview mode. The second signal is needed because GoToHome is a SharedFlow without replay, and an expiry decided in MainActivity.onStart can fire before the fragment's collector has re-subscribed. Both signals stop the fragment's media or animation and call the shared helper navigateToRoutineHome (RoutineHomeExit.kt), which does nothing if the routine home is already showing.
-
-    - Type: Kotlin extension functions
-
 
   - RoutineCompletionOverlayFragment
 
@@ -3147,7 +3137,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - ResumeRoutineDialogFragment
 
-    - The reusable resume prompt shown by MainActivity. Since FR-2.2 it appears on both process paths: after a cold start for any time away under 60 minutes, and in a surviving process for 5 to 60 minutes away. It shows the step position against the routine's real activity count, how long the user was continuously away, and, for 5 to 60 minutes (which restarts at Step 1), the reason line "You were away a while, so the wind-down has cooled. Let's start fresh." (DC-05, Option B). Resume and Not Now are reported back through the Fragment Result API, leaving the decision (confirmResume or declineResume) and navigation to the caller. It is not cancelable by back press.
+    - The reusable resume prompt shown by MainActivity when a cached session is found on a fresh process. Displays the step position, total steps, and how long the user was away; Resume and Not Now are reported back through the Fragment Result API, leaving the decision (confirmResume or declineResume) and navigation to the caller. It is not cancelable by back press.
 
     - Type: DialogFragment (Kotlin)
 
@@ -3167,22 +3157,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - RoutineViewModel
 
-    - An AndroidViewModel shared across the whole execution flow through activityViewModels(). Holds the session data (activities, routineConfigId, currentStreak), the session state (Ready, InProgress, Completed, Exited, and Suspended, which FR-2.2 adds for a live session left for 5 to 60 minutes), the current step index, and two timers derived from persisted clocks through SessionClock rather than in-memory countdowns (FR-2.3): a 60-minute in-session timer and the current activity's timer, alongside a 60-minute away timer. One-second tickers only refresh sessionSecondsRemaining and activitySecondsRemaining from the clocks; either the in-session or the away clock reaching 60 minutes ends the session through onSafetyNetExpired. isAway is true while the user has left Noctra (not during a screen lock) and drives the activity audio pause. setupSession seeds the data (called by the home screen, or by initializeIfNecessary for deep links, which fetches the active routine, validates the routine window through RoutineWindowProvider, and reads the current streak). startSession refuses to run outside the window, inserts the routine_sessions row with the night's session date (starts before 4 AM belong to the previous calendar day), writes the start_routine admin log entry, stores the local resume cache, starts the session timer, and emits GoToActivity(0). Activity timers are started by the active fragment through startCurrentActivityTimer(durationSeconds); when the timer ends, a non-final step advances the index, refreshes the resume cache, and emits GoToTransition, while the final step waits for the Complete Routine action. onTransitionComplete re-emits GoToActivity after the transition's countdown. completeSession clears the resume cache, writes the complete_routine admin log entry as the parent for the nested reward ledger deltas, runs RewardCalculationUseCase, marks the session row complete with the reward figures, and emits GoToCompletion; if the ledger update fails, the locally computed figures are used instead.
-
-      Recovery (FR-2.2) follows one rule, ReturnRule, based on continuous time away (SessionClock.awayElapsed, measured from the persisted away-since, never from the last-activity timestamp). It applies the same way whether or not the process survived:
-      - Under 5 minutes: resume at the exact step. This is silent when the process survived, and goes through the resume dialog after a cold start.
-      - 5 to 60 minutes: the resume dialog offers Step 1 of N with the reason line, and accepting restarts at activity 1.
-      - 60 minutes or more: the session is already gone, no dialog appears, and the routine home explains why.
-
-      The live half runs in onAppReturned, on every return. For 5 to 60 minutes it suspends the session: timers stop, the cache is kept, the away clock keeps running, and the state becomes Suspended. That is the same state a relaunched process is in, so the same Resumable offer follows, and accepting (confirmResume) or declining (declineResume) runs the same code as after a cold start. The cold half runs in checkRecoveryState, called once per process from MainActivity's onResume, after onAppReturned has stamped away-since in onStart. Resumable carries the step index, the routine's real activity count (the in-memory routine, or the active routine's sequence; the old fixed 3 is gone), the minutes away, and restartsFromStart, which shows the reason line. confirmResume re-hydrates the current active routine and continues at the chosen step, declineResume only clears the offer, and resumeStepForHome re-applies the rule for the home screen's passive Resume button.
-
-      Leader decision 3 (Warm Shower exception): while Warm Shower's main timer runs, leaving Noctra is not away. Warm Shower is identified by activity_library.activity_id 7f0d16ce-b715-46b0-b4e0-0eee001287f6, never by its label. onAppBackgrounded calls SessionClock.onLeftDuringExemptActivity with the instant the shower timer ends, so the timer, the in-session clock and the audio keep running. When that timer ends with the user still outside Noctra, the step does not advance. Instead isAway turns true and the in-session ticker stops, so the normal rules apply from that instant.
-
-      Leader decision 4: the old eight-hour morning cleanup in MainActivity is deleted, including its jump to the analytics dashboard. Its only remaining job, clearing a stale cache, is covered by a safety fallback in onAppReturned. A cache written by the old v1.2.8 app has none of the FR-2.1 or FR-2.3 timer values (both the in-session anchor and step-start are 0). If its last-activity gap is over 60 minutes it is cleared as expired; otherwise away-since is seeded from the last-activity timestamp so the normal rule applies.
-
-      Every expiry goes through onSafetyNetExpired(reason): in-session 60, away 60 on either path, and the old-cache fallback. It clears the local resume cache synchronously, sets sessionState to Exited, sets endedNotice to AWAY or SESSION_LIMIT for the routine-home banner, and emits GoToHome. It writes nothing to Supabase; any remote status update is pending a separate database decision. Known limit: after a cold-start resume at the exact step, the activity fragment's 15-second pre-countdown plays again before the rebuilt timer continues. The step and the remaining activity time are exact.
-
-      navigationEvent is a SharedFlow of GoToActivity, GoToTransition, GoToCompletion, and GoToHome. onLogout clears all per-user session state.
+    - An AndroidViewModel shared across the whole execution flow through activityViewModels(). Holds the session data (activities, routineConfigId, currentStreak), the session state (Ready, InProgress, Completed, Exited), the current step index, and two countdowns: a 60-minute session timer and the current activity's timer. setupSession seeds the data (called by the home screen, or by initializeIfNecessary for deep links, which fetches the active routine, validates the routine window through RoutineWindowProvider, and reads the current streak). startSession refuses to run outside the window, inserts the routine_sessions row with the night's session date (starts before 4 AM belong to the previous calendar day), writes the start_routine admin log entry, stores the local resume cache, starts the session timer, and emits GoToActivity(0). Activity timers are started by the active fragment through startCurrentActivityTimer(durationSeconds); when the timer ends, a non-final step advances the index, refreshes the resume cache, and emits GoToTransition, while the final step waits for the Complete Routine action. onTransitionComplete re-emits GoToActivity after the transition's countdown. completeSession clears the resume cache, writes the complete_routine admin log entry as the parent for the nested reward ledger deltas, runs RewardCalculationUseCase, marks the session row complete with the reward figures, and emits GoToCompletion; if the ledger update fails, the locally computed figures are used instead. Recovery: checkRecoveryState (called once per process from MainActivity's onResume) classifies the local cache's time gap as over 60 minutes (safety-net cleanup), under 5 minutes (resume at the exact step), or 5 to 60 minutes (resume at the first activity), and exposes a Resumable state that MainActivity turns into the resume dialog; confirmResume re-hydrates the current active routine and continues at the chosen step, declineResume only clears the offer, and safety-net expiry clears the cache and returns home. navigationEvent is a SharedFlow of GoToActivity, GoToTransition, GoToCompletion, and GoToHome. onLogout clears all per-user session state.
 
     - Type: AndroidViewModel (Kotlin), activity-scoped
 
@@ -3218,17 +3193,9 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - RoutinePersistenceHelper
 
-    - The local resume cache in SharedPreferences (routine_persistence_prefs): the active session id, the current step index, and the last activity timestamp, plus four session-timing fields: accumulated in-session elapsed time, an away-since timestamp (0 means not away), the current step's start instant (FR-2.1), and the in-session anchor, the instant the in-session clock last started counting (FR-2.3). The anchor grows FR-2.1's three-field set to four: the in-session clock keeps counting through a screen lock, so without a persisted anchor a process killed during a lock would lose that time, and FR-2.1 requires that no field needed to decide an outcome exists only in memory. Written when a session starts, on each step advance, when an activity's main timer starts, and on backgrounding, screen lock, return and resume; read by SessionClock, the recovery check, and the home screen's resumable state, and cleared on completion or on any expiry, including the old-cache fallback (FR-2.2; the eight-hour morning cleanup no longer exists). Purely local; the Supabase session row remains the source of truth for status.
+    - The local resume cache in SharedPreferences (routine_persistence_prefs): the active session id, the current step index, and the last activity timestamp. Written when a session starts and on each step advance, read by the recovery check, the home screen's resumable state, and the morning cleanup, and cleared on completion, safety-net expiry, or cleanup. Purely local; the Supabase session row remains the source of truth for status.
 
     - Type: Singleton object (Kotlin), SharedPreferences
-
-  - SessionClock
-
-    - Derives the session's three clocks from the persisted timing fields (FR-2.3) and holds no timing state of its own, so a fresh instance after process death derives exactly what the surviving process would. In-session elapsed is the stored elapsed plus the time since the anchor while not away; it pauses while the user is away, so a session is capped at 60 minutes of real use. Away elapsed is the time since away-since, and resets on return. Activity remaining is the activity's duration minus the time since step-start. The session is expired when either in-session or away elapsed reaches 60 minutes. A screen lock is not leaving (leader decision 1), so the in-session and activity clocks keep running through it and the away clock does not start. Leaving Noctra through Home or another app pauses the in-session clock and the activity clock; on return, step-start is shifted forward by the time away so the activity resumes where it paused (leader decision 2).
-
-      Warm Shower exception (leader decision 3, FR-2.2): onLeftDuringExemptActivity stores an away-since in the future, at the instant the Warm Shower timer ends. Until that instant the away clock reads 0, and the in-session and activity clocks keep counting. From that instant the away clock runs as normal. The in-session and activity clocks therefore count up to whichever is earlier, now or away-since, and onReturned banks the in-session time up to away-since before re-anchoring. No extra field is persisted, so a relaunch during or after the shower derives the same values.
-
-    - Type: Class (Kotlin), pure, wall-clock time injected
 
   - RoutineSessionRepository (this transaction's share)
 
@@ -3292,7 +3259,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<Activity>>`
 
-      Role: Sole host activity. Its onCreate registers the resume dialog's result listener and begins observing recoveryState. onStart calls onAppReturned and onStop calls onAppBackgrounded (FR-2.1, FR-2.3). onResume calls checkRecoveryState, which does its work once per process. The eight-hour morning cleanup and its jump to the analytics dashboard were deleted by FR-2.2 (leader decision 4); RoutineViewModel's old-cache fallback replaces them. A Resumable state opens ResumeRoutineDialogFragment through showResumeDialogIfNeeded, which passes restartsFromStart so a 5 to 60 minute return shows the reason line. The reported result calls confirmResume and navigates to the start screen, or calls declineResume. Startup also re-arms the wind-down alarm for onboarded users, and its connectivity gates use NetworkObserver.checkNow before allowing navigation work. FR-2.4: scheduleUpdateCheck waits on RoutineViewModel.updatesWithheld (and for any other dialog to close) before and after the GitHub request, so no request or dialog occurs while a routine is actively running or the resume dialog is up, and it re-runs when a dialog the gate dismissed reports back.
+      Role: Sole host activity. Its onCreate registers the resume dialog's result listener and begins observing recoveryState, and its onResume runs the eight-hour morning cleanup that clears an expired resume cache and then calls checkRecoveryState once per process. A Resumable state opens ResumeRoutineDialogFragment, and the reported result calls confirmResume, navigating to the start screen, or declineResume. Startup also re-arms the wind-down alarm for onboarded users, and its connectivity gates use NetworkObserver.checkNow before allowing navigation work.
 
       Attributes:
 
@@ -3302,12 +3269,11 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       Methods:
 
       - `+ onCreate()`
-      - `+ onStart()`
-      - `+ onStop()`
       - `+ onResume()`
       - `- registerResumeDialogResultListener()`
       - `- observeRecoveryState()`
       - `- showResumeDialogIfNeeded(state: RecoveryState.Resumable)`
+      - `- checkMorningAfterCleanup()`
       - `- checkResumableRoutine()`
       - `- navigateToRoutineStart()`
 
@@ -3533,11 +3499,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<ViewModel>>`
 
-      Role: An AndroidViewModel shared across the whole execution flow through activityViewModels(). Holds the session data (activities, routineConfigId, currentStreak), the session state, the current step index, and two timers derived from persisted clocks through SessionClock (FR-2.3): a 60-minute in-session timer and the current activity's timer, alongside a 60-minute away timer; one-second tickers only refresh the displayed values, either the in-session or the away clock reaching 60 minutes ends the session through onSafetyNetExpired, and isAway (true while the user has left Noctra, not during a screen lock) drives the activity audio pause. setupSession seeds the data, called by the home screen's Begin or by initializeIfNecessary for deep links, which fetches the active routine, validates the window through RoutineWindowProvider, and reads the current streak. startSession refuses to run outside the window, dates the row through resolveRoutineSessionDate (starts before 4 AM belong to the previous calendar day), inserts the routine_sessions row, writes the start_routine admin log entry, stores the local resume cache, starts the session timer, and emits GoToActivity(0). Activity timers are started by the active fragment through startCurrentActivityTimer; when the timer ends a non-final step advances the index, refreshes the cache, and emits GoToTransition, while the final step waits for the Complete Routine action. onTransitionComplete re-emits GoToActivity after the transition's countdown, and completeSession clears the resume cache, writes the complete_routine admin log entry as the parent for the nested reward ledger deltas, runs RewardCalculationUseCase, marks the session row complete with the reward figures (falling back to calculate when the write fails), and emits GoToCompletion.
-
-      Recovery (FR-2.2) uses one rule, ReturnRule, on continuous time away from SessionClock, and it is the same on both process paths: under 5 minutes resumes at the exact step, 5 to 60 minutes offers Step 1 with the reason line, and 60 minutes or more ends the session with an explanation on the routine home. onAppReturned applies the rule to a live session on every return. Under 5 minutes it resumes silently. For 5 to 60 minutes it suspends the session (SessionState.Suspended) and offers Resumable. checkRecoveryState, called once per process from MainActivity's onResume, applies the rule after a cold start. confirmResume re-hydrates the active routine and continues at the chosen step, declineResume only clears the offer, and resumeStepForHome re-applies the rule for the home screen's Resume button. FR-2.4: updatesWithheld exposes whether updates must wait (session InProgress, or a resume dialog being offered or on screen), computed by UpdateGate, for MainActivity's update check and UpdateFlowDialogFragment (Section 2.7).
-
-      Warm Shower (WARM_SHOWER_ACTIVITY_ID) is exempt from away while its timer runs (leader decision 3). A cache from the old app with no timer values is expired if its last-activity gap is over 60 minutes (leader decision 4). Every expiry runs onSafetyNetExpired(reason), which clears the local cache, sets endedNotice for the banner, and emits GoToHome. It does not write to Supabase. onLogout clears all per-user session state when Settings signs out.
+      Role: An AndroidViewModel shared across the whole execution flow through activityViewModels(). Holds the session data (activities, routineConfigId, currentStreak), the session state, the current step index, and two countdowns: a 60-minute session timer and the current activity's timer. setupSession seeds the data, called by the home screen's Begin or by initializeIfNecessary for deep links, which fetches the active routine, validates the window through RoutineWindowProvider, and reads the current streak. startSession refuses to run outside the window, dates the row through resolveRoutineSessionDate (starts before 4 AM belong to the previous calendar day), inserts the routine_sessions row, writes the start_routine admin log entry, stores the local resume cache, starts the session timer, and emits GoToActivity(0). Activity timers are started by the active fragment through startCurrentActivityTimer; when the timer ends a non-final step advances the index, refreshes the cache, and emits GoToTransition, while the final step waits for the Complete Routine action. onTransitionComplete re-emits GoToActivity after the transition's countdown, and completeSession clears the resume cache, writes the complete_routine admin log entry as the parent for the nested reward ledger deltas, runs RewardCalculationUseCase, marks the session row complete with the reward figures (falling back to calculate when the write fails), and emits GoToCompletion. Recovery: checkRecoveryState, called once per process from MainActivity's onResume, classifies the cache's time gap as over 60 minutes (safety-net cleanup), under 5 minutes (resume at the exact step), or 5 to 60 minutes (resume at the first activity) and exposes Resumable; confirmResume re-hydrates the active routine and continues at the chosen step, declineResume only clears the offer, and safety-net expiry clears the cache and returns home. onLogout clears all per-user session state when Settings signs out.
 
       Attributes:
 
@@ -3558,10 +3520,6 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `+ navigationEvent: SharedFlow<NavigationEvent>`
       - `+ rewardResult: StateFlow<RewardResult?>`
       - `+ recoveryState: StateFlow<RecoveryState>`
-      - `+ isAway: StateFlow<Boolean>`
-      - `+ endedNotice: StateFlow<EndReason?>`
-      - `- clock: SessionClock`
-      - `- leftDuringWarmShower: Boolean`
 
       Methods:
 
@@ -3574,19 +3532,9 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `+ onCompleteRoutineTapped()`
       - `- completeSession()`
       - `+ checkRecoveryState()`
-      - `- offerResume(restartsFromStart: Boolean)`
       - `+ confirmResume()`
       - `+ declineResume()`
-      - `+ resumeStepForHome(): Int`
-      - `+ onAppBackgrounded(leftApp: Boolean)`
-      - `+ onAppReturned()`
-      - `- suspendForResumeDialog()`
-      - `- applyLegacyCacheFallback(): Boolean`
-      - `- onExemptActivityEndedWhileAway()`
-      - `- startSessionTimer()`
-      - `- runActivityTicker()`
-      - `- onSafetyNetExpired(reason: EndReason)`
-      - `+ clearEndedNotice()`
+      - `- onSafetyNetExpired()`
       - `+ reset()`
       - `+ onLogout()`
 
@@ -3594,19 +3542,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<sealed class>>`
 
-      Members: Ready, InProgress, Completed, Exited, Suspended (FR-2.2: a live session left for 5 to 60 minutes, in the same state as a relaunched process while the resume dialog decides).
-
-    - ReturnRule (nested in RoutineViewModel)
-
-      Stereotype: `<<object>>`
-
-      Role: FR-2.2's single return rule, kept pure so it can be unit-tested (ReturnRuleTest). classify(awayMs) returns EXACT_STEP (under 5 minutes), RESTART_AT_STEP_1 (5 to 60 minutes) or EXPIRED (60 minutes or more). resumeStepIndex gives the step a resume starts at. legacyAction implements leader decision 4's old-cache fallback.
-
-    - EndReason (nested in RoutineViewModel)
-
-      Stereotype: `<<enum>>`
-
-      Members: AWAY, SESSION_LIMIT. These choose the routine-home banner text.
+      Members: Ready, InProgress, Completed, Exited.
 
     - NavigationEvent (nested in RoutineViewModel)
 
@@ -3618,7 +3554,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<sealed class>>`
 
-      Members: None, Resumable(stepIndex, totalSteps, awayMinutes, restartsFromStart).
+      Members: None, Resumable(stepIndex, totalSteps, awayMinutes).
 
     - RoutineHomeViewModel
 
@@ -3721,7 +3657,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<object>>`
 
-      Role: The local resume cache in SharedPreferences (routine_persistence_prefs): the active session id, the current step index, and the last activity timestamp, plus four session-timing fields: accumulated in-session elapsed time, an away-since timestamp (0 means not away), the current step's start instant (FR-2.1), and the in-session anchor (FR-2.3). The anchor grows FR-2.1's field set from three to four because the in-session clock keeps counting through a screen lock, and FR-2.1 requires that no field needed to decide an outcome exists only in memory. Written when a session starts, on each step advance, when an activity's main timer starts, and on backgrounding, screen lock, return and resume; read by SessionClock, the recovery check, and the home screen's resumable state, and cleared on completion or on any expiry, including the old-cache fallback (FR-2.2 removed the eight-hour morning cleanup). Purely local; the Supabase session row remains the source of truth for status.
+      Role: The local resume cache in SharedPreferences (routine_persistence_prefs): the active session id, the current step index, and the last activity timestamp. Written when a session starts and on each step advance, read by the recovery check, the home screen's resumable state, and the morning cleanup, and cleared on completion, safety-net expiry, or cleanup. Purely local; the Supabase session row remains the source of truth for status.
 
       Methods:
 
@@ -3731,15 +3667,6 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `+ getCurrentStepIndex(): Int`
       - `+ setLastActivityTimestamp(timestampMillis: Long)`
       - `+ getLastActivityTimestamp(): Long`
-      - `+ setInSessionElapsedMillis(elapsedMillis: Long)`
-      - `+ getInSessionElapsedMillis(): Long`
-      - `+ setAwaySince(timestampMillis: Long)`
-      - `+ getAwaySince(): Long`
-      - `+ clearAwaySince()`
-      - `+ setStepStart(timestampMillis: Long)`
-      - `+ getStepStart(): Long`
-      - `+ setInSessionAnchor(timestampMillis: Long)`
-      - `+ getInSessionAnchor(): Long`
       - `+ hasActiveSession(): Boolean`
       - `+ clear()`
 
@@ -3859,26 +3786,25 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
     Relationships:
 
-    - `MainActivity → RoutineViewModel`: association (solid open arrow), observes and drives. onCreate wires the dialog result and the recovery observation, onStart calls onAppReturned, onStop calls onAppBackgrounded, onResume calls checkRecoveryState once per process, and the dialog result calls confirmResume, then navigating to the start screen, or declineResume.
-    - `MainActivity → ResumeRoutineDialogFragment`: composition (filled diamond at MainActivity), shows. newInstance carries the Resumable step index, total steps, minutes away, and showReason (restartsFromStart), and the dialog reports Resume or Not Now back through the Fragment Result API.
-    - FR-2.2 removed the former `MainActivity → RoutinePersistenceHelper` dependency (the eight-hour morning cleanup and its route to the analytics dashboard). MainActivity no longer reads or clears the resume cache directly.
-    - FR-2.4 adds `UpdateFlowDialogFragment → RoutineViewModel` and `MainActivity → RoutineViewModel` (update check) dependencies on `updatesWithheld`, so the update mechanism (Section 2.7) now depends on routine session state (Section 2.1). The rule itself lives in `UpdateGate` (update package).
+    - `MainActivity → RoutineViewModel`: association (solid open arrow), observes and drives. onCreate wires the dialog result and the recovery observation, onResume calls checkRecoveryState once per process, and the dialog result calls confirmResume, then navigating to the start screen, or declineResume.
+    - `MainActivity → ResumeRoutineDialogFragment`: composition (filled diamond at MainActivity), shows. newInstance carries the Resumable step index, total steps, and minutes away, and the dialog reports Resume or Not Now back through the Fragment Result API.
+    - `MainActivity → RoutinePersistenceHelper`: dependency (dashed open arrow), reads and clears. The eight-hour morning cleanup clears an expired resume cache and routes to the analytics dashboard (Section 4.1) when it fires.
     - `MainActivity → WindDownNotificationScheduler`: dependency (dashed open arrow), invokes. The cold-start safety net re-arms the next window alarm for onboarded users.
     - `MainActivity → each routine fragment`: association (solid open arrow), hosts. Every screen here is a destination of main_graph inside the activity's NavHost.
     - `RoutineHomeFragment → RoutineHomeViewModel`: dependency (dashed open arrow), observes and drives. The fragment collects state to render the screen, calls refresh() on every resume, and retry() from the offline placeholder.
-    - `RoutineHomeFragment → RoutineViewModel`: dependency (dashed open arrow), drives. Begin seeds setupSession with the activity list, the active config id, and the streak before navigating; Resume takes its step from resumeStepForHome and calls confirmResume first; the ended-routine banner collects endedNotice and its close button calls clearEndedNotice (FR-2.2).
+    - `RoutineHomeFragment → RoutineViewModel`: dependency (dashed open arrow), drives. Begin seeds setupSession with the activity list, the active config id, and the streak before navigating; Resume calls confirmResume first.
     - `RoutineHomeFragment → ActivityInfoDialogFragment`: composition (filled diamond at RoutineHomeFragment), opens. Long press on a card passes the activity and step number through show().
     - `RoutineHomeViewModel → RoutineHomeState`: association (solid open arrow), holds. The backing _state exposes state, which the fragment renders.
     - `RoutineStartFragment → RoutineViewModel`: dependency (dashed open arrow), observes and drives. initializeIfNecessary on entry, the window and completed-tonight gates, startSession from Start Routine, and navigationEvent for GoToActivity and GoToHome.
     - `RoutineStartFragment → RoutineSessionRepository`: dependency (dashed open arrow), invokes. The completed-tonight entry gate reads hasCompletedSessionForDate directly.
     - `RoutineStartFragment → RoutineStepAdapter`: composition (filled diamond at RoutineStartFragment), renders. Owns the list adapter over the Ready panel's ordered activity list.
     - `RoutineStartFragment → ActivityInfoDialogFragment`: composition (filled diamond at RoutineStartFragment), opens. Row long press passes the activity and step number through the adapter's onLongPress callback to show().
-    - `each activity fragment → RoutineViewModel`: association (solid open arrow), observes and drives. Each starts its timer through startCurrentActivityTimer with the activity's duration, collects activitySecondsRemaining for the countdown, shows the Complete Routine action once the timer reaches zero and isLastStep allows it (invoking onCompleteRoutineTapped), and handles the navigation event's GoToTransition and GoToCompletion. They also handle GoToHome and watch sessionState for Exited or Suspended, returning to the routine home (FR-2.2). Audioscape additionally collects isAway to pause audio (leader decision 3).
-    - `TimesUpTransitionFragment → RoutineViewModel`: association (solid open arrow), observes and drives. Its five-second countdown calls onTransitionComplete, which re-emits GoToActivity, and the fragment collects that event to navigate to the next activity. It returns to the routine home on GoToHome or on an Exited or Suspended sessionState (FR-2.2).
+    - `each activity fragment → RoutineViewModel`: association (solid open arrow), observes and drives. Each starts its timer through startCurrentActivityTimer with the activity's duration, collects activitySecondsRemaining for the countdown, shows the Complete Routine action once the timer reaches zero and isLastStep allows it (invoking onCompleteRoutineTapped), and handles the navigation event's GoToTransition and GoToCompletion.
+    - `TimesUpTransitionFragment → RoutineViewModel`: association (solid open arrow), observes and drives. Its five-second countdown calls onTransitionComplete, which re-emits GoToActivity, and the fragment collects that event to navigate to the next activity.
     - `RoutineCompletionOverlayFragment → RoutineViewModel`: dependency (dashed open arrow), observes. It collects rewardResult for the Dream Tokens and streak display and calls reset() before auto-navigating to the Companion tab.
-    - `RoutineViewModel → SessionState`: association (solid open arrow), holds. The backing _sessionState exposes sessionState, which steps Ready, InProgress, Completed, Exited, and Suspended (FR-2.2).
+    - `RoutineViewModel → SessionState`: association (solid open arrow), holds. The backing _sessionState exposes sessionState, which steps Ready, InProgress, Completed, Exited.
     - `RoutineViewModel → NavigationEvent`: association (solid open arrow), emits. navigationEvent is a SharedFlow carrying GoToActivity, GoToTransition, GoToCompletion, and GoToHome to whichever screen is collecting.
-    - `RoutineViewModel → RecoveryState`: association (solid open arrow), holds. The backing _recoveryState exposes recoveryState, which is either None or Resumable with the step index, total steps, minutes away, and restartsFromStart.
+    - `RoutineViewModel → RecoveryState`: association (solid open arrow), holds. The backing _recoveryState exposes recoveryState, which is either None or Resumable with the step index, total steps, and minutes away.
     - `RewardCalculationUseCase → RewardResult`: association (solid open arrow), produces. execute and calculate return the figures the ViewModel exposes through rewardResult.
     - `RoutineViewModel → RoutineSessionRepository`: dependency (dashed open arrow), delegates. startSession inserts the night's PENDING row and completeSession stamps its completion and reward figures.
     - `RoutineHomeViewModel → RoutineSessionRepository`: dependency (dashed open arrow), delegates. hasCompletedSessionForDate decides the Completed state.
@@ -3898,7 +3824,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     - `RoutineHomeViewModel → RoutineWindowProvider`: dependency (dashed open arrow), invokes. isTimeInWindow picks InWindow or BeforeWindow and resolveRoutineScreenDate dates tonight's completion check.
     - `WindDownNotificationReceiver → RoutineWindowProvider`: dependency (dashed open arrow), invokes. isTimeInWindow re-checks the window at fire time.
     - `RewardCalculationUseCase → RoutineWindowProvider`: dependency (dashed open arrow), invokes. resolveRoutineSessionDate is the fallback when the session row cannot be read.
-    - `RoutineViewModel → RoutinePersistenceHelper`: dependency (dashed open arrow), writes and reads. The resume cache is written at start and each step advance, the timing fields are also written on backgrounding, return and resume, read by the recovery check, and cleared on completion and safety-net expiry.
+    - `RoutineViewModel → RoutinePersistenceHelper`: dependency (dashed open arrow), writes and reads. The resume cache is written at start and each step advance, read by the recovery check, and cleared on completion and safety-net expiry.
     - `RoutineHomeViewModel → RoutinePersistenceHelper`: dependency (dashed open arrow), reads. hasActiveSession with the cached step index produce the Resumable state.
     - `WindDownNotificationReceiver → WindDownNotificationScheduler`: dependency (dashed open arrow), invokes. It stamps the fire day, then scheduleNext keeps the one-alarm-per-day chain alive.
     - `WindDownNotificationScheduler → NotificationPreferences`: dependency (dashed open arrow), reads. The cached bedtime and duration seed the next trigger, gated by the wind-down toggle and the last-fire-day guard.
@@ -3964,7 +3890,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     12. RoutineSessionRepository → Supabase PostgREST client: insert() writes the row.
     13. RoutineViewModel → AppLogRepository: logWith(start_routine) writes the admin entry for the session.
     14. AppLogRepository → Supabase PostgREST client: insert() appends the app_log row.
-    15. RoutineViewModel → RoutinePersistenceHelper: setActiveSessionId, setCurrentStepIndex, and setLastActivityTimestamp store the resume cache; SessionClock.start() initialises the timing fields: in-session elapsed 0 with the anchor at now, away-since cleared, and step-start at now.
+    15. RoutineViewModel → RoutinePersistenceHelper: setActiveSessionId, setCurrentStepIndex, and setLastActivityTimestamp store the resume cache.
     16. RoutineViewModel → RoutineStartFragment: navigationEvent emits GoToActivity(0) while the sixty-minute session timer runs.
     17. RoutineStartFragment → BreathingActivityFragment: navigateToActivity(0) dispatches by matching the activity label: Slow-Paced Breathing to BreathingActivityFragment, Gratitude Journaling to GratitudeJournalingActivityFragment, Progressive Muscle Relaxation and Bedtime Stretching to GenericTimerActivityFragment, and everything else to AudioscapeActivityFragment.
     Branch, exit: the exit button navigates directly back to Routine Home.
@@ -3972,26 +3898,18 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     Flow 3: Run an activity
 
     1. BreathingActivityFragment → BreathingActivityFragment: showPreCountdownPanel() runs the local 15-second pre-countdown, then the breathing panel starts with its 4-second inhale, 7-second hold, and 8-second exhale phases.
-    2. BreathingActivityFragment → RoutineViewModel: startCurrentActivityTimer(durationSeconds) starts the ViewModel-owned main timer for the activity's duration. SessionClock.onActivityTimerStarted() re-stamps step-start at this moment, after the transition and the 15-second pre-countdown, minus any activity time carried over from a cold-start resume (FR-2.3).
-    3. RoutineViewModel → BreathingActivityFragment: activitySecondsRemaining emits each second, worked out as the duration minus the time since step-start rather than decremented; the fragment renders the countdown and freezes the animation at zero.
+    2. BreathingActivityFragment → RoutineViewModel: startCurrentActivityTimer(durationSeconds) starts the ViewModel-owned main timer for the activity's duration.
+    3. RoutineViewModel → BreathingActivityFragment: activitySecondsRemaining emits each second; the fragment renders the countdown and freezes the animation at zero.
     Branch, final step: the timer reaches zero with isLastStep set, no transition follows, and the fragment shows the Complete Routine action (Flow 4).
     4. RoutineViewModel → RoutineViewModel: the timer ends on a non-final step and onActivityComplete() advances the step index.
-    5. RoutineViewModel → RoutinePersistenceHelper: setCurrentStepIndex(index) with setLastActivityTimestamp refreshes the resume cache, and SessionClock.onStepAdvanced() records the new step's start instant and checkpoints the in-session elapsed (FR-2.1).
+    5. RoutineViewModel → RoutinePersistenceHelper: setCurrentStepIndex(index) with setLastActivityTimestamp refreshes the resume cache.
     6. RoutineViewModel → BreathingActivityFragment: navigationEvent emits GoToTransition(nextIndex).
     7. BreathingActivityFragment → TimesUpTransitionFragment: the transition hop opens TimesUpTransitionFragment, whose back button is consumed.
     8. TimesUpTransitionFragment → TimesUpTransitionFragment: showTransitionText() keys the encouragement to the finished activity and fills the up-next card with the next activity's illustration, name, and duration through ActivityIllustrations.load; playChime() sounds and startCountdown() drains 5 seconds on the progress ring.
     9. TimesUpTransitionFragment → RoutineViewModel: onTransitionComplete() ends the countdown.
     10. RoutineViewModel → TimesUpTransitionFragment: navigationEvent re-emits GoToActivity with the advanced index.
     11. TimesUpTransitionFragment → AudioscapeActivityFragment: navigateToActivity(nextIndex) opens the next activity by matching its label, AudioscapeActivityFragment in this example (the mapping is in Flow 2).
-    Branch, backgrounding and return (FR-2.1, FR-2.3): MainActivity.onStop calls RoutineViewModel.onAppBackgrounded(leftApp) before super.onStop(), so fragments' onStop already sees isAway, and skips the call during a configuration change such as rotation. leftApp is true only when the screen is interactive and the keyguard is not locked (PowerManager.isInteractive and KeyguardManager.isKeyguardLocked).
-    - Leaving Noctra (leftApp true; Home or another app): SessionClock.onLeft() freezes the in-session elapsed and stamps away-since. The session ticker and the activity timer stop, and isAway becomes true, so AudioscapeActivityFragment pauses its audio in onStop (leader decision 2).
-    - Leaving Noctra while the Warm Shower timer runs (leader decision 3, FR-2.2): this is not away. SessionClock.onLeftDuringExemptActivity(step-start + duration) stores the shower's end instant as away-since. Both tickers, the shower timer and its audio keep running, and isAway stays false. If the shower timer ends while the user is still outside Noctra, the step does not advance: isAway becomes true, which pauses the audio, the in-session ticker stops, and the away clock runs from that instant under the normal rules below.
-    - Screen lock (leftApp false): not backgrounding (leader decision 1). The in-session clock keeps counting, the away clock does not start, and the activity timer and audio keep running (leader decision 2). onLocked() only checkpoints the elapsed and the anchor, so a process killed during the lock still counts the locked time.
-    - Return with a live session (FR-2.2): MainActivity.onStart calls onAppReturned(). If either clock has reached 60 minutes, the session ends through onSafetyNetExpired. Otherwise ReturnRule classifies the continuous time away.
-      - Under 5 minutes, silent resume: onReturned() clears away-since and shifts step-start forward by the time away, so the activity, and a cold start after it, resumes with the same remaining time. The anchor moves to now so the in-session counter continues from the stored value, never 60. Both tickers restart and isAway clears, so audio resumes in onResume. The activity ticker waits one tick before its first completion check, so a timer that is already finished emits after the fragment's collector has re-subscribed.
-      - 5 to 60 minutes, suspend: suspendForResumeDialog() stops the timers and keeps the cache and the away clock, and sessionState becomes Suspended. The activity fragment returns to the routine home, and Flow 5 continues from step 6 with restartsFromStart set, exactly as after a cold start.
-    - Cold start: onAppReturned() runs in onStart, before checkRecoveryState in onResume. First comes the old-cache fallback (leader decision 4): a cache with no FR-2.1 or FR-2.3 timer values is cleared as expired if its last-activity gap is over 60 minutes; otherwise away-since is seeded from last-activity. Then, if either clock already reached 60 minutes, the cache is cleared at once, so recovery finds no session. Otherwise onColdStartPendingDialog() stamps away-since if it is not set (the process died during a lock or crashed), so the time the resume dialog is on screen counts as away rather than in-session.
-    Branch, expiry (in-session or away reaches 60 minutes, or the old-cache fallback): onSafetyNetExpired(reason) runs one path for all of them. It stops the timers, synchronously clears the resume cache, and sets sessionState to Exited, so a recovery check that runs right afterwards cannot see the session. It then sets endedNotice (AWAY or SESSION_LIMIT) and emits GoToHome. Activity and transition fragments return to the routine home on GoToHome or on the Exited state, and the routine home shows the banner explaining why the routine ended. No resume dialog is offered. Nothing is written to Supabase.
+    Branch, session timer expiry: the sixty-minute session timer reaches zero, safety-net expiry clears the resume cache, sessionState becomes Exited, and GoToHome returns to the Routine tab.
 
     Flow 4: Complete a routine
 
@@ -4018,27 +3936,27 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
     Flow 5: Resume an unfinished session
 
-    (FR-2.2: this flow covers the cold start. A surviving process that was left for 5 to 60 minutes joins it at step 6 through onAppReturned's suspend branch in Flow 3, so for any gap of 5 minutes or more the behaviour is the same either way. The eight-hour morning cleanup that used to run here was deleted, and onAppReturned's old-cache fallback replaces it.)
-    1. MainActivity → MainActivity: onResume runs checkResumableRoutine(). onAppReturned() already ran in onStart (Flow 3).
+    1. MainActivity → MainActivity: onResume runs checkMorningAfterCleanup() and then checkResumableRoutine().
+    Branch, cached session over eight hours old: the morning cleanup clears the expired resume cache and routes to the analytics dashboard (Section 4.1).
     2. MainActivity → UserProfileRepository: getOrCreateProfile(userId) supplies the onboarding flag that gates the recovery check.
-    3. MainActivity → RoutineViewModel: checkRecoveryState() applies the return rule to the cached session once per ViewModel instance.
-    4. RoutineViewModel → SessionClock: awayElapsed() gives the continuous time away from the persisted away-since, not from the last-activity timestamp; getCurrentStepIndex() reads the cached step.
+    3. MainActivity → RoutineViewModel: checkRecoveryState() classifies the local resume cache once per ViewModel instance.
+    4. RoutineViewModel → RoutinePersistenceHelper: getLastActivityTimestamp() with getCurrentStepIndex() read the cache.
     Branch, no usable cache: recoveryState stays None and no offer is made.
-    5. RoutineViewModel → RoutineViewModel: ReturnRule.classify gives EXACT_STEP for under 5 minutes, which resumes at the cached step, and RESTART_AT_STEP_1 for 5 to 60 minutes, which resumes at the first activity with restartsFromStart set. offerResume counts N from the active routine's activity sequence.
-    Branch, 60 minutes or more: onSafetyNetExpired(AWAY) clears the cache, sessionState becomes Exited, no dialog is offered, and the routine home shows the explanation banner. In practice onAppReturned has already done this in onStart.
-    6. RoutineViewModel → MainActivity: recoveryState emits Resumable(stepIndex, totalSteps, awayMinutes, restartsFromStart).
-    7. MainActivity → ResumeRoutineDialogFragment: showResumeDialogIfNeeded opens the dialog through newInstance with the step position, total steps, minutes away, showReason and progress dots. With showReason it reads "Resume at Step 1 of N" plus "You were away a while, so the wind-down has cooled. Let's start fresh." The dialog is not cancelable by back press.
+    5. RoutineViewModel → RoutineViewModel: a gap under 5 minutes resumes at the exact cached step, a gap of 5 to 60 minutes resumes at the first activity, and Resumable carries the step index, total steps, and minutes away.
+    Branch, gap over 60 minutes: safety-net expiry clears the cache through onSafetyNetExpired(), sessionState becomes Exited, and the session is dropped.
+    6. RoutineViewModel → MainActivity: recoveryState emits Resumable(stepIndex, totalSteps, awayMinutes).
+    7. MainActivity → ResumeRoutineDialogFragment: showResumeDialogIfNeeded opens the dialog through newInstance with the step position, total steps, minutes away, and progress dots; the dialog is not cancelable by back press.
     8. User → ResumeRoutineDialogFragment: tap Resume.
     9. ResumeRoutineDialogFragment → MainActivity: the Fragment Result API reports the choice and dismisses the dialog.
     Branch, Not Now: the result reports false and declineResume() clears the offer without navigating.
     10. MainActivity → RoutineViewModel: confirmResume() re-hydrates the session at the chosen step.
     11. RoutineViewModel → RoutineRepository: getActiveRoutine(userId) with parseActivitySequence and hydrateActivitySequence rebuild the playable activities; a missing routine clears the cache and ends the offer.
     12. RoutineViewModel → RewardLedgerRepository: getRewardLedger(userId) reads the current streak for the re-seeded session.
-    13. RoutineViewModel → SessionClock: if either clock has already reached 60 minutes while the dialog was on screen, the session ends through onSafetyNetExpired instead of resuming. Otherwise the active session id, chosen step index, and last activity timestamp rewrite the resume cache, and resumeAt() ends the away period, restarts the in-session clock from the stored elapsed (never 60) by moving the anchor to now, and writes step-start (FR-2.1). When the chosen step is the stored step, the activity time already used before the cold start (up to away-since, or up to now if the process died during a screen lock) is carried into the next startCurrentActivityTimer, so the activity's timer is rebuilt with the same remaining time rather than restarted (FR-2.3). Any other step starts its activity fresh. Known limit, accepted for FR-2.2: the fragment's 15-second pre-countdown still replays before the rebuilt timer continues. The step and the remaining activity time are exact.
+    13. RoutineViewModel → RoutinePersistenceHelper: the active session id, chosen step index, and last activity timestamp rewrite the resume cache.
     14. MainActivity → RoutineStartFragment: navigateToRoutineStart() opens the start screen, which is already collecting navigation events.
     15. RoutineViewModel → RoutineStartFragment: navigationEvent emits GoToActivity with the chosen step while the session timer restarts.
     16. RoutineStartFragment → BreathingActivityFragment: navigateToActivity dispatches to the chosen step's activity by matching its label (the mapping is in Flow 2).
-    Branch, resume from the home screen: the resumable state's Resume Routine button takes its step from resumeStepForHome(). That applies the same return rule to the current time away, so the label matches where the resume will start. The button then calls confirmResume (steps 10 to 13), and the home screen navigates to the start screen.
+    Branch, resume from the home screen: the resumable state's Resume Routine button calls confirmResume (steps 10 to 13) and the home screen navigates to the start screen.
 
     Flow 6: Wind-down notification
 
@@ -4252,8 +4170,6 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - Every profile has exactly one ledger row holding its token balance, XP total, and streak state, updated by the reward calculation on completion.
 
 ### 2.2 Gamification - Rewards, Companion, and Sleep Shop
-
-FR-2.2 note: MainActivity's eight-hour morning cleanup has been deleted (leader decision 4). The first open of the morning no longer clears a stale routine cache and no longer jumps to the analytics dashboard. A routine left unfinished overnight is cleared by Section 2.1's 60-minute away rule, or by its old-cache fallback, and the Routine tab explains why. The morning recap and the Companion flows described in this section are unchanged.
 
 - User Interface Design
 
