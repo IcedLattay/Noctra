@@ -1490,19 +1490,23 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - ActivityLibraryFragment
 
-    - Second onboarding step, and also the entry screen of the Edit Routine flow in main_graph (editMode=true) and the read-only preview flow (previewMode). Renders every activity_library entry in a two-column GridLayoutManager RecyclerView whose last card spans the full row when the item count is odd. Each card shows the label and illustration; tapping toggles the selection through OnboardingViewModel.toggleActivity, capped at three activities. Selected cards get a highlighted stroke and a check badge; once three are chosen, taps on unselected cards are blocked while their appearance stays unchanged. A live banner reports the selection progress. The info button on a card opens ActivityInfoDialogFragment. Continue is disabled until exactly three activities are selected, then copies the selection into the ordered list (confirmSelectionAndProceed), records onboarding step 2 and the draft (onboarding mode only), and navigates to RoutineSequencingFragment. An inline error text is shown if the library fetch fails. In onboarding mode the back button is hidden to keep the flow one-way; in edit mode a back button and the system back-press callback both cancel the edit by discarding the ViewModel's edit state and popping back. Edit mode first preloads the active routine and the profile's bedtime into the ViewModel; preview mode hides Continue so no write path is reachable.
+    - Second onboarding step, and also the entry screen of the Edit Routine flow in main_graph (editMode=true) and the read-only preview flow (previewMode). Renders every activity_library entry in a two-column GridLayoutManager RecyclerView whose last card spans the full row when the item count is odd. Each card shows the label and illustration; tapping toggles the selection through OnboardingViewModel.toggleActivity, which allows one to three activities. Selected cards get a highlighted stroke and a check badge; cards are never click-blocked, so once three are chosen a tap on an unselected card shows a visible "max reached" snackbar instead of doing nothing. A live banner reports the selection progress ("choose 1–3") and switches to a max-reached message at three. The info button on a card opens ActivityInfoDialogFragment. Continue is disabled until at least one activity is selected (one to three enable it), then copies the selection into the ordered list (confirmSelectionAndProceed), records onboarding step 2 and the draft (onboarding mode only), and navigates to RoutineSequencingFragment. An inline error text is shown if the library fetch fails. In onboarding mode the back button is hidden to keep the flow one-way; in edit mode a back button and the system back-press callback both cancel the edit by discarding the ViewModel's edit state and popping back. Edit mode first preloads the active routine and the profile's bedtime into the ViewModel; preview mode hides Continue so no write path is reachable.
 
     - Type: Fragment (Kotlin), RecyclerView with DiffUtil ListAdapter
 
   - ActivityGridAdapter
 
-    - ListAdapter that renders a single activity card: label, illustration, and check badge. bind() applies the selected stroke and check badge, and when three activities are already chosen it blocks clicks on unselected cards without altering their visuals.
+    - ListAdapter that renders a single activity card: label, illustration, and check badge. bind() applies the selected stroke and check badge. Cards are always clickable; when three activities are already chosen, a tap on an unselected card still reaches toggleActivity, which raises the visible "max reached" message rather than being silently blocked.
 
     - Type: RecyclerView ListAdapter (Kotlin)
 
-  - RoutineSequencingFragment
+  - ActivitySelectionRules
 
-    - Third onboarding step, and the second screen of the Edit Routine flow. Renders the ordered activities in a vertical RecyclerView: step number, label, duration, and illustration per row, with move up and move down chevron buttons and a long-press drag gesture (ItemTouchHelper) for reordering. Every reorder calls OnboardingViewModel.reorderActivities; the ViewModel flow re-submits the list so DiffUtil animates the move, and the drag is clamped to stay inside the list. The total routine duration is displayed below the list. The Confirm button behaves by mode: in onboarding it records step 3 and the draft, then navigates to the Health Connect education screen; in edit mode it invokes OnboardingViewModel.saveEditedRoutine, ignores further taps while saving, shows a toast on failure, and on success pops back to RoutineHomeFragment, which re-reads the saved routine on resume. Preview mode hides Confirm and loads the active routine read-only.
+    - The single place that defines how many activities a routine may have: at least one and at most three. It decides whether a count is a savable routine, whether the cap has been reached, and what a toggle does: remove an already selected activity, add a new one when there is room, or leave the list unchanged and report that the cap was hit so the screen can say so. OnboardingViewModel.toggleActivity, the Choose Activities banner and Continue guard, and the Arrange Routine Confirm guard all read it, so the limit is not repeated across screens. Pure Kotlin with no Android types, so it can be unit tested on the JVM.
+
+    - Type: Singleton object (Kotlin), pure logic
+
+    - Third onboarding step, and the second screen of the Edit Routine flow. Renders the ordered activities in a vertical RecyclerView: step number, label, duration, and illustration per row, with move up and move down chevron buttons and a long-press drag gesture (ItemTouchHelper) for reordering. Every reorder calls OnboardingViewModel.reorderActivities; the ViewModel flow re-submits the list so DiffUtil animates the move, and the drag is clamped to stay inside the list. The total routine duration is displayed below the list. Confirm is enabled whenever the list holds one to three activities (it is disabled only if every activity has been removed). The Confirm button behaves by mode: in onboarding it records step 3 and the draft, then navigates to the Health Connect education screen; in edit mode it invokes OnboardingViewModel.saveEditedRoutine, ignores further taps while saving, shows a toast on failure, and on success pops back to RoutineHomeFragment, which re-reads the saved routine on resume. Preview mode hides Confirm and loads the active routine read-only.
 
     - Type: Fragment (Kotlin), RecyclerView with ItemTouchHelper
 
@@ -1529,7 +1533,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - OnboardingViewModel
 
-    - Scoped to the root navigation graph via navGraphViewModels(R.id.nav_graph), so one instance is shared by the onboarding screens and the Edit Routine copies in main_graph; it outlives the onboarding flow and resetEditSession() clears leftover edit state. Holds targetBedtime (default "22:00"), selectedActivities, and orderedActivities as StateFlows, plus isEditMode and a saveState (Idle, Saving, Saved, Error). Operations: setBedtime; toggleActivity (maximum three); confirmSelectionAndProceed; reorderActivities; getActivitySequence (maps the ordered list to RoutineActivityEntry rows with 1-based order); getTotalDurationMinutes; loadExistingRoutine (edit preload); updateStep (persists onboarding_step for cold-start resume mapping); saveDraft and restoreDraftIfEmpty (restores once per ViewModel lifetime, no-op when state already exists, skipped in edit mode); saveEditedRoutine (deactivates the old configuration and inserts the new active one through RoutineRepository.updateRoutineConfiguration, guarded against double taps); resetSaveState; resetEditSession; and previewActiveRoutine for the read-only preview flow.
+    - Scoped to the root navigation graph via navGraphViewModels(R.id.nav_graph), so one instance is shared by the onboarding screens and the Edit Routine copies in main_graph; it outlives the onboarding flow and resetEditSession() clears leftover edit state. Holds targetBedtime (default "22:00"), selectedActivities, and orderedActivities as StateFlows, plus isEditMode and a saveState (Idle, Saving, Saved, Error). Also exposes maxReachedEvents, a SharedFlow emitted when a fourth activity is tapped at the cap. Operations: setBedtime; toggleActivity (one to three activities; a fourth is refused and emits maxReachedEvents, using the shared ActivitySelectionRules bound of one minimum and three maximum); confirmSelectionAndProceed; reorderActivities; getActivitySequence (maps the ordered list to RoutineActivityEntry rows with 1-based order); getTotalDurationMinutes; loadExistingRoutine (edit preload); updateStep (persists onboarding_step for cold-start resume mapping); saveDraft and restoreDraftIfEmpty (restores once per ViewModel lifetime, no-op when state already exists, skipped in edit mode); saveEditedRoutine (deactivates the old configuration and inserts the new active one through RoutineRepository.updateRoutineConfiguration, guarded against double taps); resetSaveState; resetEditSession; and previewActiveRoutine for the read-only preview flow.
 
     - Type: ViewModel (Kotlin), scoped via navGraphViewModels on the root graph
 
@@ -1589,7 +1593,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<Fragment>>`
 
-      Role: Second onboarding step and the entry point of the Edit Routine and read-only preview flows. Loads the activity library through RoutineRepository into the two-column grid, with card taps toggling selection through toggleActivity (capped at three); edit mode first preloads the active routine and the profile's bedtime. Continue confirms the selection into the ordered list, records onboarding step 2 and the draft in onboarding mode, and navigates to RoutineSequencingFragment; in edit mode a back button and the system back press both discard the edit session.
+      Role: Second onboarding step and the entry point of the Edit Routine and read-only preview flows. Loads the activity library through RoutineRepository into the two-column grid, with card taps toggling selection through toggleActivity (one to three activities, with a "max reached" snackbar on a fourth tap); edit mode first preloads the active routine and the profile's bedtime. Continue confirms the selection into the ordered list, records onboarding step 2 and the draft in onboarding mode, and navigates to RoutineSequencingFragment; in edit mode a back button and the system back press both discard the edit session.
 
       Methods:
 
@@ -1607,7 +1611,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<ListAdapter>>`
 
-      Role: ListAdapter rendering one activity card with its label, illustration, and check badge. bind() applies the selected stroke and check badge, and when three activities are chosen it blocks clicks on unselected cards without changing their look. Card taps report through onActivityClick into toggleActivity; info taps report through onInfoClick back to the fragment.
+      Role: ListAdapter rendering one activity card with its label, illustration, and check badge. bind() applies the selected stroke and check badge; cards are never click-blocked, so a tap at three chosen still reports through the click callback and surfaces the "max reached" message. Card taps report through onActivityClick into toggleActivity; info taps report through onInfoClick back to the fragment.
 
       Attributes:
 
@@ -1621,11 +1625,28 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `- onBindViewHolder(holder: ViewHolder, position: Int)`
       - `- ViewHolder.bind(activity: Activity)`
 
+    - ActivitySelectionRules
+
+      Stereotype: `<<object>>`
+
+      Role: The single definition of the routine's activity count: at least one and at most three. isValid says whether a count is a savable routine, isAtMax says whether no more can be added, and toggle removes a selected activity, adds a new one when there is room, or leaves the list unchanged and reports maxReached so the screen can show the "max reached" message. Read by OnboardingViewModel, ActivityLibraryFragment, and RoutineSequencingFragment. Pure Kotlin with no Android types.
+
+      Attributes:
+
+      - `+ MIN: Int` (1)
+      - `+ MAX: Int` (3)
+
+      Methods:
+
+      - `+ isValid(count: Int): Boolean`
+      - `+ isAtMax(count: Int): Boolean`
+      - `+ toggle(current: List<T>, item: T, idOf: (T) -> String): ToggleResult<T>`
+
     - RoutineSequencingFragment
 
       Stereotype: `<<Fragment>>`
 
-      Role: Third onboarding step and second Edit Routine screen. Renders the ordered list through RoutineSequencingAdapter, shows the total routine duration, and sends every chevron or drag move through moveItem into reorderActivities. Confirm behaves by mode: onboarding records step 3 and the draft and navigates to the Health Connect education screen; edit mode invokes saveEditedRoutine, ignoring further taps while Saving, popping back to Routine Home on Saved, and showing a toast on Error; preview mode loads the active routine read-only and hides Confirm.
+      Role: Third onboarding step and second Edit Routine screen. Renders the ordered list through RoutineSequencingAdapter, shows the total routine duration, and sends every chevron or drag move through moveItem into reorderActivities. Confirm is enabled for one to three activities. Confirm behaves by mode: onboarding records step 3 and the draft and navigates to the Health Connect education screen; edit mode invokes saveEditedRoutine, ignoring further taps while Saving, popping back to Routine Home on Saved, and showing a toast on Error; preview mode loads the active routine read-only and hides Confirm.
 
       Methods:
 
@@ -1846,6 +1867,9 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     - `OnboardingViewModel → SaveState`: association (solid open arrow), contains. SaveState is declared inside the ViewModel and reaches the arrange screen as saveState.
     - `OnboardingViewModel → RoutineRepository`: dependency (dashed open arrow), delegates. Constructs it for the edit save, the edit preload, the preview, and the draft's library reload.
     - `OnboardingViewModel → UserProfileRepository`: dependency (dashed open arrow), delegates. Constructs it for step writes, draft writes, and profile reads.
+    - `OnboardingViewModel → ActivitySelectionRules`: dependency (dashed open arrow), delegates. toggleActivity hands the current selection to toggle, which returns the new list and whether a fourth add was refused.
+    - `ActivityLibraryFragment → ActivitySelectionRules`: dependency (dashed open arrow), reads. The banner text, the max-reached state, and the Continue guard use isValid and isAtMax.
+    - `RoutineSequencingFragment → ActivitySelectionRules`: dependency (dashed open arrow), reads. The Confirm guard uses isValid.
     - `ActivityLibraryFragment → RoutineRepository`: dependency (dashed open arrow), loads the activity library and, in edit mode, the active routine for preloading.
     - `ActivityLibraryFragment → UserProfileRepository`: dependency (dashed open arrow), reads the profile bedtime for the edit preload.
     - `OnboardingSummaryFragment → RoutineRepository`: dependency (dashed open arrow), invokes saveRoutineConfiguration for the new active routine.
@@ -1884,9 +1908,9 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     2. ActivityLibraryFragment → RoutineRepository: getActivityLibrary() returns the seeded activity list.
     3. ActivityLibraryFragment → ActivityGridAdapter: submitList() renders each card with its label, illustration, and check badge.
     4. ActivityGridAdapter → ActivityIllustrations: load(imageView, label) resolves each card's picture, falling back to the placeholder.
-    5. User → ActivityGridAdapter: tap a card to select or deselect it; once three are selected, taps on unselected cards are blocked.
-    6. ActivityGridAdapter → OnboardingViewModel: onActivityClick invokes toggleActivity(activity), capped at three.
-    7. OnboardingViewModel → ActivityLibraryFragment: selectedActivities emits; the banner, the progress segments, and the adapter's selected set update, and Continue enables at exactly three.
+    5. User → ActivityGridAdapter: tap a card to select or deselect it; once three are selected, a tap on an unselected card shows a "max reached" message.
+    6. ActivityGridAdapter → OnboardingViewModel: onActivityClick invokes toggleActivity(activity), which accepts one to three activities and emits maxReachedEvents on a fourth.
+    7. OnboardingViewModel → ActivityLibraryFragment: selectedActivities emits; the banner, the progress segments, and the adapter's selected set update, and Continue enables from one selected activity up to three.
     8. User → ActivityLibraryFragment: tap Continue.
     9. ActivityLibraryFragment → OnboardingViewModel: confirmSelectionAndProceed() copies the selection into the ordered list; updateStep(userId, 2) and saveDraft(userId) record step 2 and the draft.
     10. OnboardingViewModel → UserProfileRepository: updateOnboardingStep(userId, 2) and saveDraft(userId, bedtime, activityIds) persist.
@@ -1904,7 +1928,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     7. RoutineSequencingAdapter → RoutineSequencingFragment: onMove reports the chevron move; the long-press drag converges on the same moveItem(from, to).
     8. RoutineSequencingFragment → OnboardingViewModel: reorderActivities(from, to) moves the entry.
     9. OnboardingViewModel → RoutineSequencingFragment: emit the updated list; DiffUtil animates the move, the step numbers renumber, and the total duration updates.
-    10. User → RoutineSequencingFragment: tap Confirm, enabled only when exactly three activities are in the list.
+    10. User → RoutineSequencingFragment: tap Confirm, enabled when one to three activities are in the list.
     11. RoutineSequencingFragment → OnboardingViewModel: updateStep(userId, 3) and saveDraft(userId) record step 3 and the draft.
     12. OnboardingViewModel → UserProfileRepository: updateOnboardingStep(userId, 3) and saveDraft(userId, bedtime, activityIds) persist.
     13. RoutineSequencingFragment → RoutineSequencingFragment: Confirm navigates to the Health Connect education screen, the first screen of Section 1.3.
@@ -1953,7 +1977,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     8. ActivityLibraryFragment → RoutineRepository: getActivityLibrary() returns the seeded activity list.
     9. ActivityLibraryFragment → ActivityGridAdapter: submitList() renders the grid cards.
     10. User → ActivityGridAdapter: tap cards to change the selection.
-    11. ActivityGridAdapter → OnboardingViewModel: onActivityClick invokes toggleActivity(activity), capped at three.
+    11. ActivityGridAdapter → OnboardingViewModel: onActivityClick invokes toggleActivity(activity), which accepts one to three activities and emits maxReachedEvents on a fourth.
     12. User → ActivityLibraryFragment: tap Continue to proceed to Edit Order.
     13. ActivityLibraryFragment → OnboardingViewModel: confirmSelectionAndProceed() copies the selection; edit mode writes no step or draft.
     14. ActivityLibraryFragment → RoutineSequencingFragment: Continue navigates to Edit Order, the main_graph copy of the arrange screen.
@@ -3193,7 +3217,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - RoutinePersistenceHelper
 
-    - The local resume cache in SharedPreferences (routine_persistence_prefs): the active session id, the current step index, and the last activity timestamp. Written when a session starts and on each step advance, read by the recovery check, the home screen's resumable state, and the morning cleanup, and cleared on completion, safety-net expiry, or cleanup. Purely local; the Supabase session row remains the source of truth for status.
+    - The local resume cache in SharedPreferences (routine_persistence_prefs): the active session id, the current step index, the total step count (the routine's real length, one to three), and the last activity timestamp. Written when a session starts and on each step advance, read by the recovery check, the home screen's resumable state, and the morning cleanup, and cleared on completion, safety-net expiry, or cleanup. Purely local; the Supabase session row remains the source of truth for status.
 
     - Type: Singleton object (Kotlin), SharedPreferences
 
@@ -3657,7 +3681,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<object>>`
 
-      Role: The local resume cache in SharedPreferences (routine_persistence_prefs): the active session id, the current step index, and the last activity timestamp. Written when a session starts and on each step advance, read by the recovery check, the home screen's resumable state, and the morning cleanup, and cleared on completion, safety-net expiry, or cleanup. Purely local; the Supabase session row remains the source of truth for status.
+      Role: The local resume cache in SharedPreferences (routine_persistence_prefs): the active session id, the current step index, the total step count (the routine's real length, one to three), and the last activity timestamp. Written when a session starts and on each step advance, read by the recovery check, the home screen's resumable state, and the morning cleanup, and cleared on completion, safety-net expiry, or cleanup. Purely local; the Supabase session row remains the source of truth for status.
 
       Methods:
 
@@ -3665,6 +3689,8 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `+ getActiveSessionId(): String?`
       - `+ setCurrentStepIndex(index: Int)`
       - `+ getCurrentStepIndex(): Int`
+      - `+ setTotalSteps(totalSteps: Int)`
+      - `+ getTotalSteps(): Int`
       - `+ setLastActivityTimestamp(timestampMillis: Long)`
       - `+ getLastActivityTimestamp(): Long`
       - `+ hasActiveSession(): Boolean`
@@ -3890,7 +3916,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     12. RoutineSessionRepository → Supabase PostgREST client: insert() writes the row.
     13. RoutineViewModel → AppLogRepository: logWith(start_routine) writes the admin entry for the session.
     14. AppLogRepository → Supabase PostgREST client: insert() appends the app_log row.
-    15. RoutineViewModel → RoutinePersistenceHelper: setActiveSessionId, setCurrentStepIndex, and setLastActivityTimestamp store the resume cache.
+    15. RoutineViewModel → RoutinePersistenceHelper: setActiveSessionId, setCurrentStepIndex, setTotalSteps (the number of activities in the routine), and setLastActivityTimestamp store the resume cache.
     16. RoutineViewModel → RoutineStartFragment: navigationEvent emits GoToActivity(0) while the sixty-minute session timer runs.
     17. RoutineStartFragment → BreathingActivityFragment: navigateToActivity(0) dispatches by matching the activity label: Slow-Paced Breathing to BreathingActivityFragment, Gratitude Journaling to GratitudeJournalingActivityFragment, Progressive Muscle Relaxation and Bedtime Stretching to GenericTimerActivityFragment, and everything else to AudioscapeActivityFragment.
     Branch, exit: the exit button navigates directly back to Routine Home.
@@ -3940,9 +3966,9 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     Branch, cached session over eight hours old: the morning cleanup clears the expired resume cache and routes to the analytics dashboard (Section 4.1).
     2. MainActivity → UserProfileRepository: getOrCreateProfile(userId) supplies the onboarding flag that gates the recovery check.
     3. MainActivity → RoutineViewModel: checkRecoveryState() classifies the local resume cache once per ViewModel instance.
-    4. RoutineViewModel → RoutinePersistenceHelper: getLastActivityTimestamp() with getCurrentStepIndex() read the cache.
+    4. RoutineViewModel → RoutinePersistenceHelper: getLastActivityTimestamp() with getCurrentStepIndex() read the cache; getTotalSteps() supplies the routine length on the resume offer.
     Branch, no usable cache: recoveryState stays None and no offer is made.
-    5. RoutineViewModel → RoutineViewModel: a gap under 5 minutes resumes at the exact cached step, a gap of 5 to 60 minutes resumes at the first activity, and Resumable carries the step index, total steps, and minutes away.
+    5. RoutineViewModel → RoutineViewModel: a gap under 5 minutes resumes at the exact cached step, a gap of 5 to 60 minutes resumes at the first activity, and Resumable carries the step index, total steps (the stored routine length, or three for a cache written before the count was stored), and minutes away.
     Branch, gap over 60 minutes: safety-net expiry clears the cache through onSafetyNetExpired(), sessionState becomes Exited, and the session is dropped.
     6. RoutineViewModel → MainActivity: recoveryState emits Resumable(stepIndex, totalSteps, awayMinutes).
     7. MainActivity → ResumeRoutineDialogFragment: showResumeDialogIfNeeded opens the dialog through newInstance with the step position, total steps, minutes away, and progress dots; the dialog is not cancelable by back press.
@@ -4148,7 +4174,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
     - `app_log` receives a `start_routine` entry when a session begins and a `complete_routine` entry when it finishes; the completion entry is the parent for the reward ledger's nested delta entries and for the `session_status` entry that records the PENDING to COMPLETED transition.
 
-    - Local SharedPreferences: `routine_persistence_prefs` holds the resume cache (active session id, current step index, last activity timestamp), and the notification preferences hold the wind-down toggle, the cached bedtime and routine duration, and the last fire day.
+    - Local SharedPreferences: `routine_persistence_prefs` holds the resume cache (active session id, current step index, total step count, last activity timestamp), and the notification preferences hold the wind-down toggle, the cached bedtime and routine duration, and the last fire day.
 
     ---
 
