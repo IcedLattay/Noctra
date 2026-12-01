@@ -1512,6 +1512,12 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
     - Type: RecyclerView ListAdapter (Kotlin)
 
+  - SetupInstructionsFragment
+
+    - Generic setup instruction screen (FR-5.2): one static step list for every user with no brand branching — three Gadgetbridge steps (install via F-Droid, pair your watch, turn on the Health Connect export) — shown after the health permission grant. The screen offers only a Continue button: no skip control on it and no watch-brand picker. Continue records onboarding step 5 through OnboardingViewModel.updateStep. NOTE (FR-5.2 part 2): navigation wiring into onboarding_graph, the stored-step remap, and retiring HealthEducationFragment (with SkipHealthBottomSheet) are not reflected here yet — the existing descriptions of the surrounding flow remain unchanged until then.
+
+    - Type: Fragment (Kotlin)
+
   - OnboardingSummaryFragment
 
     - The final onboarding screen, reached from the health permission steps. Shows the formatted target bedtime, the total routine duration, up to three activity rows with their durations, and live Health Connect status badges for sleep, heart rate, and stages reading Granted or Not Granted (refreshed on every resume). The primary button runs the save sequence: persist the target bedtime, insert a new active routine_configurations row, refresh the local notification settings cache with the new bedtime and routine duration, mark onboarding complete (sets onboarding_completed, onboarding_step 5, and onboarding_completed_at), write the onboarding_complete entry to the admin log, seed the reward-ledger audit anchor at the day before the onboarding day (best effort), clear the onboarding draft, and schedule the first wind-down notification. It then requests the POST_NOTIFICATIONS permission and, on Android 12 and above, the exact-alarm permission, and relaunches MainActivity with a cleared task so the app re-runs its cold-start routing into the main flow (nested navigation graphs cannot navigate across to each other). On failure the button re-enables with a snackbar message so the user can retry.
