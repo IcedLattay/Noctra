@@ -3094,13 +3094,13 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - BreathingActivityFragment
 
-    - Serves Slow-Paced Breathing only. Opens with a local 15-second pre-countdown panel, then runs the guided breathing animation: a circle scaling through 4-second inhale, 7-second hold, and 8-second exhale phases with matching phase labels. When the ViewModel-owned main timer ends it triggers the transition to the next activity.
+    - Serves Slow-Paced Breathing only. Opens with a local 15-second pre-countdown panel, then runs the guided breathing animation: a circle scaling through 4-second inhale, 7-second hold, and 8-second exhale phases with matching phase labels. When the ViewModel-owned main timer ends it triggers the transition to the next activity. The pre-countdown pauses when the user leaves Noctra and continues from the time left on return; a screen lock does not pause it (FR-2.3).
 
     - Type: Fragment (Kotlin)
 
   - AudioscapeActivityFragment
 
-    - Serves six activities through three visual variants sharing the same 15-second pre-countdown, main timer, and transition skeleton. The waveform variant (White/Pink Noise, Low-Stimulus Audio Listening) plays bundled audio with an animated waveform; the nature variant (Mindfulness) crossfades a slideshow of scenery images every 10 seconds over ambient audio; the plain variant (Reading, Bedtime To-Do List Writing, Warm Shower) shows an illustration without a waveform. Audio comes from res/raw per activity label; Reading and the to-do activity have no audio. Audio keeps playing through a screen lock and pauses only when the user leaves Noctra (RoutineViewModel.isAway is true in onStop); it is not restarted on return for a session that has expired (FR-2.3).
+    - Serves six activities through three visual variants sharing the same 15-second pre-countdown, main timer, and transition skeleton. The waveform variant (White/Pink Noise, Low-Stimulus Audio Listening) plays bundled audio with an animated waveform; the nature variant (Mindfulness) crossfades a slideshow of scenery images every 10 seconds over ambient audio; the plain variant (Reading, Bedtime To-Do List Writing, Warm Shower) shows an illustration without a waveform. Audio comes from res/raw per activity label; Reading and the to-do activity have no audio. Audio keeps playing through a screen lock and pauses only when the user leaves Noctra (RoutineViewModel.isAway is true in onStop); it is not restarted on return for a session that has expired (FR-2.3). The pre-countdown follows the same rule: leaving Noctra pauses it in onStop and onResume continues it from the time left, so it can never finish while the user is away and start the audio and the main timer behind them.
 
     - Type: Fragment (Kotlin), MediaPlayer
 
@@ -3112,19 +3112,19 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - GratitudeJournalingActivityFragment
 
-    - Serves Gratitude Journaling. Opens with the 15-second pre-countdown, then shows a text input for private reflection alongside the countdown. The typed text is never saved or transmitted; it exists only for the session. The ViewModel-owned timer triggers the transition on completion.
+    - Serves Gratitude Journaling. Opens with the 15-second pre-countdown, then shows a text input for private reflection alongside the countdown. The typed text is never saved or transmitted; it exists only for the session. The ViewModel-owned timer triggers the transition on completion. The pre-countdown pauses when the user leaves Noctra and continues from the time left on return; a screen lock does not pause it (FR-2.3).
 
     - Type: Fragment (Kotlin)
 
   - GenericTimerActivityFragment
 
-    - Serves the stepper-shaped activities (Progressive Muscle Relaxation and Bedtime Stretching). Holds per-label step definitions (instruction, illustration frames, and instruction, prep, action, and rest durations), plays them through as a sequence inside one main timer whose total is the sum of all step durations, passed to RoutineViewModel.startCurrentActivityTimer so the transition fires only after the last step.
+    - Serves the stepper-shaped activities (Progressive Muscle Relaxation and Bedtime Stretching). Holds per-label step definitions (instruction, illustration frames, and instruction, prep, action, and rest durations), plays them through as a sequence inside one main timer whose total is the sum of all step durations, passed to RoutineViewModel.startCurrentActivityTimer so the transition fires only after the last step. The pre-countdown pauses when the user leaves Noctra and continues from the time left on return; a screen lock does not pause it (FR-2.3).
 
     - Type: Fragment (Kotlin)
 
   - TimesUpTransitionFragment
 
-    - The between-activities beat. Shows an encouragement message keyed to the activity that just finished, an up-next card with the next activity's illustration, name, and duration, plays a chime, and counts down 5 seconds on a draining progress ring before calling onTransitionComplete(), which makes the ViewModel emit the navigation event to the next activity fragment. The system back button is consumed so the transition cannot be escaped.
+    - The between-activities beat. Shows an encouragement message keyed to the activity that just finished, an up-next card with the next activity's illustration, name, and duration, plays a chime, and counts down 5 seconds on a draining progress ring before calling onTransitionComplete(), which makes the ViewModel emit the navigation event to the next activity fragment. The system back button is consumed so the transition cannot be escaped. The countdown pauses when the user leaves Noctra and continues from the second it reached on return, so onTransitionComplete never fires while no screen is listening for the next activity; a screen lock does not pause it (FR-2.3).
 
     - Type: Fragment (Kotlin)
 
@@ -3157,7 +3157,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - RoutineViewModel
 
-    - An AndroidViewModel shared across the whole execution flow through activityViewModels(). Holds the session data (activities, routineConfigId, currentStreak), the session state (Ready, InProgress, Completed, Exited), the current step index, and two timers derived from persisted clocks through SessionClock rather than in-memory countdowns (FR-2.3): a 60-minute in-session timer and the current activity's timer, alongside a 60-minute away clock. One-second tickers only refresh sessionSecondsRemaining and activitySecondsRemaining from the clocks, and either the in-session or the away clock reaching 60 minutes ends the session through onSafetyNetExpired. isAway is true while the user has left Noctra (not during a screen lock) and drives the activity audio pause. setupSession seeds the data (called by the home screen, or by initializeIfNecessary for deep links, which fetches the active routine, validates the routine window through RoutineWindowProvider, and reads the current streak). startSession refuses to run outside the window, inserts the routine_sessions row with the night's session date (starts before 4 AM belong to the previous calendar day), writes the start_routine admin log entry, stores the local resume cache, starts the session timer, and emits GoToActivity(0). Activity timers are started by the active fragment through startCurrentActivityTimer(durationSeconds); when the timer ends, a non-final step advances the index, refreshes the resume cache, and emits GoToTransition, while the final step waits for the Complete Routine action. onTransitionComplete re-emits GoToActivity after the transition's countdown. completeSession clears the resume cache, writes the complete_routine admin log entry as the parent for the nested reward ledger deltas, runs RewardCalculationUseCase, marks the session row complete with the reward figures, and emits GoToCompletion; if the ledger update fails, the locally computed figures are used instead. Recovery: checkRecoveryState (called once per process from MainActivity's onResume) classifies the local cache's time gap as over 60 minutes (safety-net cleanup), under 5 minutes (resume at the exact step), or 5 to 60 minutes (resume at the first activity), and exposes a Resumable state that MainActivity turns into the resume dialog; confirmResume re-hydrates the current active routine and continues at the chosen step, declineResume only clears the offer, and safety-net expiry clears the cache and returns home. Backgrounding is handled by onAppBackgrounded and onAppReturned (FR-2.1, FR-2.3), called from MainActivity's onStop and onStart: leaving Noctra freezes the in-session clock, stamps away-since and pauses both tickers; returning within the limit resets the away clock, shifts step-start forward by the time away so the activity resumes where it paused, and restarts both tickers from the persisted values, with the in-session counter continuing from the stored elapsed, never from 60. On a cold start a session whose clock has already reached 60 is cleared before recovery runs, and confirmResume ends the session instead of resuming if a clock reached 60 while the dialog was up. navigationEvent is a SharedFlow of GoToActivity, GoToTransition, GoToCompletion, and GoToHome. onLogout clears all per-user session state.
+    - An AndroidViewModel shared across the whole execution flow through activityViewModels(). Holds the session data (activities, routineConfigId, currentStreak), the session state (Ready, InProgress, Completed, Exited), the current step index, and two timers derived from persisted clocks through SessionClock rather than in-memory countdowns (FR-2.3): a 60-minute in-session timer and the current activity's timer, alongside a 60-minute away clock. One-second tickers only refresh sessionSecondsRemaining and activitySecondsRemaining from the clocks, and either the in-session or the away clock reaching 60 minutes ends the session through onSafetyNetExpired. isAway is true while the user has left Noctra (not during a screen lock) and drives the activity audio pause. setupSession seeds the data (called by the home screen, or by initializeIfNecessary for deep links, which fetches the active routine, validates the routine window through RoutineWindowProvider, and reads the current streak). startSession refuses to run outside the window, inserts the routine_sessions row with the night's session date (starts before 4 AM belong to the previous calendar day), writes the start_routine admin log entry, stores the local resume cache, starts the session timer, and emits GoToActivity(0). Activity timers are started by the active fragment through startCurrentActivityTimer(durationSeconds); a start requested while the user is away is held by DeferredTimerStart and run by onAppReturned, so step-start is never written after away-since (FR-2.3). When the timer ends, a non-final step advances the index, refreshes the resume cache, and emits GoToTransition, while the final step waits for the Complete Routine action. onTransitionComplete re-emits GoToActivity after the transition's countdown. completeSession clears the resume cache, writes the complete_routine admin log entry as the parent for the nested reward ledger deltas, runs RewardCalculationUseCase, marks the session row complete with the reward figures, and emits GoToCompletion; if the ledger update fails, the locally computed figures are used instead. Recovery: checkRecoveryState (called once per process from MainActivity's onResume) classifies the local cache's time gap as over 60 minutes (safety-net cleanup), under 5 minutes (resume at the exact step), or 5 to 60 minutes (resume at the first activity), and exposes a Resumable state that MainActivity turns into the resume dialog; confirmResume re-hydrates the current active routine and continues at the chosen step, declineResume only clears the offer, and safety-net expiry clears the cache and returns home. Backgrounding is handled by onAppBackgrounded and onAppReturned (FR-2.1, FR-2.3), called from MainActivity's onStop and onStart: leaving Noctra freezes the in-session clock, stamps away-since and pauses both tickers; returning within the limit resets the away clock, shifts step-start forward by the time away so the activity resumes where it paused, and restarts both tickers from the persisted values, with the in-session counter continuing from the stored elapsed, never from 60. On a cold start a session whose clock has already reached 60 is cleared before recovery runs, and confirmResume ends the session instead of resuming if a clock reached 60 while the dialog was up. navigationEvent is a SharedFlow of GoToActivity, GoToTransition, GoToCompletion, and GoToHome. onLogout clears all per-user session state.
 
     - Type: AndroidViewModel (Kotlin), activity-scoped
 
@@ -3202,6 +3202,18 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     - Derives the session's three clocks from the persisted timing fields (FR-2.3) and holds no timing state of its own, so a fresh instance after process death derives exactly what the surviving process would. In-session elapsed is the stored elapsed plus the time since the anchor while not away; it pauses while the user is away, so a session is capped at 60 minutes of real use. Away elapsed is the time since away-since, and resets on return. Activity remaining is the activity's duration minus the time since step-start. The session is expired when either in-session or away elapsed reaches 60 minutes. A screen lock is not leaving (team decision: a screen lock does not count as leaving Noctra), so the in-session and activity clocks keep running through it and the away clock does not start. Leaving Noctra through Home or another app pauses the in-session clock and the activity clock; on return, step-start is shifted forward by the time away so the activity resumes where it paused (team decision: leaving Noctra pauses the activity timer and audio).
 
     - Type: Class (Kotlin), pure, wall-clock time injected
+
+  - CountdownPause
+
+    - The pause rule for the countdowns a screen runs itself: the 15-second pre-countdown in each activity screen and the 5-second transition countdown (FR-2.3). It applies the same rule as the activity timer: leaving Noctra (RoutineViewModel.isAway true when the screen stops) pauses the countdown, and a screen lock does not. It records the time left on each tick, tells the screen in onStop whether to cancel its timer, and in onResume gives back the time to continue from. A countdown paused in a session that ended while the user was away is not continued. Each screen owns one instance; the timer itself stays in the screen.
+
+    - Type: Class (Kotlin), pure
+
+  - DeferredTimerStart
+
+    - Keeps an activity's main timer from starting while the user is away (FR-2.3). startCurrentActivityTimer asks it first: while away, it keeps the requested duration instead of the ViewModel writing step-start and starting the ticker, and onAppReturned takes the duration and starts the timer once the user is back. Cleared on a new session, a resume, a reset, an expiry, and logout.
+
+    - Type: Class (Kotlin), pure
 
   - RoutineSessionRepository (this transaction's share)
 
@@ -3351,7 +3363,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<Fragment>>`
 
-      Role: Serves Slow-Paced Breathing only. Opens with a local 15-second pre-countdown panel, then runs the guided breathing animation: a circle scaling through 4-second inhale, 7-second hold, and 8-second exhale phases with matching phase labels. It starts the ViewModel-owned main timer through startCurrentActivityTimer, renders activitySecondsRemaining, shows the Complete Routine action once the timer reaches zero and isLastStep allows it, and handles the navigation event's transition and completion hops.
+      Role: Serves Slow-Paced Breathing only. Opens with a local 15-second pre-countdown panel, then runs the guided breathing animation: a circle scaling through 4-second inhale, 7-second hold, and 8-second exhale phases with matching phase labels. It starts the ViewModel-owned main timer through startCurrentActivityTimer, renders activitySecondsRemaining, shows the Complete Routine action once the timer reaches zero and isLastStep allows it, and handles the navigation event's transition and completion hops. Through CountdownPause, onStop pauses the pre-countdown when the user has left Noctra and onResume continues it from the time left (FR-2.3).
 
       Attributes:
 
@@ -3365,14 +3377,16 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `- handleNavigationEvent(event: RoutineViewModel.NavigationEvent)`
       - `- showPreCountdownPanel()`
       - `- showBreathingPanel()`
-      - `- startPreCountdown()`
+      - `- startPreCountdown(totalDurationMillis: Long)`
+      - `+ onStop()`
+      - `+ onResume()`
       - `- runNextBreathPhase(phase: BreathPhase)`
 
     - AudioscapeActivityFragment
 
       Stereotype: `<<Fragment>>`
 
-      Role: Serves six activities through three visual variants sharing the same 15-second pre-countdown, main timer, and transition skeleton. The waveform variant (White/Pink Noise, Low-Stimulus Audio Listening) plays bundled res/raw audio with an animated waveform; the nature variant (Mindfulness) crossfades a slideshow of scenery images every 10 seconds over ambient audio; the plain variant (Reading, Bedtime To-Do List Writing, Warm Shower) shows an illustration. Audio comes from res/raw per activity label, and Reading and the to-do activity have no audio. Audio keeps playing through a screen lock and pauses only when the user leaves Noctra (RoutineViewModel.isAway is true in onStop); it is not restarted on return for a session that has expired (FR-2.3).
+      Role: Serves six activities through three visual variants sharing the same 15-second pre-countdown, main timer, and transition skeleton. The waveform variant (White/Pink Noise, Low-Stimulus Audio Listening) plays bundled res/raw audio with an animated waveform; the nature variant (Mindfulness) crossfades a slideshow of scenery images every 10 seconds over ambient audio; the plain variant (Reading, Bedtime To-Do List Writing, Warm Shower) shows an illustration. Audio comes from res/raw per activity label, and Reading and the to-do activity have no audio. Audio keeps playing through a screen lock and pauses only when the user leaves Noctra (RoutineViewModel.isAway is true in onStop); it is not restarted on return for a session that has expired (FR-2.3). Through CountdownPause, onStop also pauses the pre-countdown when the user has left Noctra and onResume continues it from the time left, so the audio and main timer never start while the user is away.
 
       Attributes:
 
@@ -3386,7 +3400,9 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `- handleNavigationEvent(event: RoutineViewModel.NavigationEvent)`
       - `- showPreCountdownPanel()`
       - `- showAudioPanel()`
-      - `- startPreCountdown()`
+      - `- startPreCountdown(totalMs: Long)`
+      - `+ onStop()`
+      - `+ onResume()`
       - `- startAudio()`
       - `- stopAudio()`
       - `- startNatureSlideshow()`
@@ -3406,7 +3422,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<Fragment>>`
 
-      Role: Serves Gratitude Journaling. Opens with the 15-second pre-countdown, then shows a text input for private reflection alongside the countdown. The typed text is never saved or transmitted; it exists only for the session, and lockJournalEntry clears it when the activity ends. The ViewModel-owned timer triggers the transition on completion.
+      Role: Serves Gratitude Journaling. Opens with the 15-second pre-countdown, then shows a text input for private reflection alongside the countdown. The typed text is never saved or transmitted; it exists only for the session, and lockJournalEntry clears it when the activity ends. The ViewModel-owned timer triggers the transition on completion. Through CountdownPause, onStop pauses the pre-countdown when the user has left Noctra and onResume continues it from the time left (FR-2.3).
 
       Attributes:
 
@@ -3420,14 +3436,16 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `- handleNavigationEvent(event: RoutineViewModel.NavigationEvent)`
       - `- showPreCountdownPanel()`
       - `- showJournalPanel()`
-      - `- startPreCountdown()`
+      - `- startPreCountdown(totalMs: Long)`
+      - `+ onStop()`
+      - `+ onResume()`
       - `- lockJournalEntry()`
 
     - GenericTimerActivityFragment
 
       Stereotype: `<<Fragment>>`
 
-      Role: Serves the stepper-shaped activities (Progressive Muscle Relaxation and Bedtime Stretching). Holds per-label step definitions with prep, action, and rest durations plus illustration frames, plays them through as a sequence inside one main timer whose total is the sum of all step durations, and passes that total to startCurrentActivityTimer so the transition fires only after the last step; step dots and frame illustrations track progress.
+      Role: Serves the stepper-shaped activities (Progressive Muscle Relaxation and Bedtime Stretching). Holds per-label step definitions with prep, action, and rest durations plus illustration frames, plays them through as a sequence inside one main timer whose total is the sum of all step durations, and passes that total to startCurrentActivityTimer so the transition fires only after the last step; step dots and frame illustrations track progress. Through CountdownPause, onStop pauses the pre-countdown when the user has left Noctra and onResume continues it from the time left (FR-2.3).
 
       Attributes:
 
@@ -3441,7 +3459,9 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `- handleNavigationEvent(event: RoutineViewModel.NavigationEvent)`
       - `- showPreCountdownPanel()`
       - `- showStepPanel()`
-      - `- startPreCountdown()`
+      - `- startPreCountdown(totalMs: Long)`
+      - `+ onStop()`
+      - `+ onResume()`
       - `- renderTick(remaining: Int)`
       - `- renderStepDots(activeIndex: Int)`
 
@@ -3449,14 +3469,16 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<Fragment>>`
 
-      Role: The between-activities beat. Shows an encouragement message keyed to the activity that just finished, an up-next card with the next activity's illustration, name, and duration, plays a chime, and counts down 5 seconds on a draining progress ring. The countdown ends by calling onTransitionComplete, which makes the ViewModel re-emit GoToActivity, and the fragment collects that event to navigate to the next activity; the system back button is consumed so the transition cannot be escaped.
+      Role: The between-activities beat. Shows an encouragement message keyed to the activity that just finished, an up-next card with the next activity's illustration, name, and duration, plays a chime, and counts down 5 seconds on a draining progress ring. The countdown ends by calling onTransitionComplete, which makes the ViewModel re-emit GoToActivity, and the fragment collects that event to navigate to the next activity; the system back button is consumed so the transition cannot be escaped. Through CountdownPause, onStop pauses the countdown when the user has left Noctra and onResume continues it from the second it reached, so onTransitionComplete never fires while the fragment is not listening for GoToActivity (FR-2.3).
 
       Methods:
 
       - `+ onViewCreated()`
       - `- showTransitionText()`
       - `- observeNavigation()`
-      - `- startCountdown()`
+      - `- startCountdown(fromSeconds: Int)`
+      - `+ onStop()`
+      - `+ onResume()`
       - `- playChime()`
       - `- navigateToActivity(index: Int)`
 
@@ -3507,7 +3529,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<ViewModel>>`
 
-      Role: An AndroidViewModel shared across the whole execution flow through activityViewModels(). Holds the session data (activities, routineConfigId, currentStreak), the session state, the current step index, and two timers derived from persisted clocks through SessionClock (FR-2.3): a 60-minute in-session timer and the current activity's timer, alongside a 60-minute away clock; one-second tickers only refresh the displayed values, either the in-session or the away clock reaching 60 minutes ends the session through onSafetyNetExpired, and isAway (true while the user has left Noctra, not during a screen lock) drives the activity audio pause. setupSession seeds the data, called by the home screen's Begin or by initializeIfNecessary for deep links, which fetches the active routine, validates the window through RoutineWindowProvider, and reads the current streak. startSession refuses to run outside the window, dates the row through resolveRoutineSessionDate (starts before 4 AM belong to the previous calendar day), inserts the routine_sessions row, writes the start_routine admin log entry, stores the local resume cache, starts the session timer, and emits GoToActivity(0). Activity timers are started by the active fragment through startCurrentActivityTimer; when the timer ends a non-final step advances the index, refreshes the cache, and emits GoToTransition, while the final step waits for the Complete Routine action. onTransitionComplete re-emits GoToActivity after the transition's countdown, and completeSession clears the resume cache, writes the complete_routine admin log entry as the parent for the nested reward ledger deltas, runs RewardCalculationUseCase, marks the session row complete with the reward figures (falling back to calculate when the write fails), and emits GoToCompletion. Recovery: checkRecoveryState, called once per process from MainActivity's onResume, classifies the cache's time gap as over 60 minutes (safety-net cleanup), under 5 minutes (resume at the exact step), or 5 to 60 minutes (resume at the first activity) and exposes Resumable; confirmResume re-hydrates the active routine and continues at the chosen step, declineResume only clears the offer, and safety-net expiry clears the cache and returns home. Backgrounding (FR-2.1, FR-2.3): onAppBackgrounded(leftApp) freezes the in-session elapsed, stamps away-since and stops both tickers only when leftApp is true, and otherwise (a screen lock) just checkpoints the elapsed; onAppReturned, on a live session, ends it if either clock reached 60 minutes, and otherwise resets the away clock, shifts step-start forward by the time away and restarts both tickers from the persisted values. On a cold start it clears a cache whose clock already reached 60 before recovery runs, and otherwise counts the time before the resume dialog is answered as away; confirmResume ends the session instead of resuming if a clock reached 60 meanwhile, and resumes the stored step with its remaining activity time carried over. Every expiry runs onSafetyNetExpired, which clears the cache and sets sessionState to Exited synchronously before emitting GoToHome. onLogout clears all per-user session state when Settings signs out.
+      Role: An AndroidViewModel shared across the whole execution flow through activityViewModels(). Holds the session data (activities, routineConfigId, currentStreak), the session state, the current step index, and two timers derived from persisted clocks through SessionClock (FR-2.3): a 60-minute in-session timer and the current activity's timer, alongside a 60-minute away clock; one-second tickers only refresh the displayed values, either the in-session or the away clock reaching 60 minutes ends the session through onSafetyNetExpired, and isAway (true while the user has left Noctra, not during a screen lock) drives the activity audio pause. setupSession seeds the data, called by the home screen's Begin or by initializeIfNecessary for deep links, which fetches the active routine, validates the window through RoutineWindowProvider, and reads the current streak. startSession refuses to run outside the window, dates the row through resolveRoutineSessionDate (starts before 4 AM belong to the previous calendar day), inserts the routine_sessions row, writes the start_routine admin log entry, stores the local resume cache, starts the session timer, and emits GoToActivity(0). Activity timers are started by the active fragment through startCurrentActivityTimer, which hands a start requested while away to DeferredTimerStart for onAppReturned to run (FR-2.3); when the timer ends a non-final step advances the index, refreshes the cache, and emits GoToTransition, while the final step waits for the Complete Routine action. onTransitionComplete re-emits GoToActivity after the transition's countdown, and completeSession clears the resume cache, writes the complete_routine admin log entry as the parent for the nested reward ledger deltas, runs RewardCalculationUseCase, marks the session row complete with the reward figures (falling back to calculate when the write fails), and emits GoToCompletion. Recovery: checkRecoveryState, called once per process from MainActivity's onResume, classifies the cache's time gap as over 60 minutes (safety-net cleanup), under 5 minutes (resume at the exact step), or 5 to 60 minutes (resume at the first activity) and exposes Resumable; confirmResume re-hydrates the active routine and continues at the chosen step, declineResume only clears the offer, and safety-net expiry clears the cache and returns home. Backgrounding (FR-2.1, FR-2.3): onAppBackgrounded(leftApp) freezes the in-session elapsed, stamps away-since and stops both tickers only when leftApp is true, and otherwise (a screen lock) just checkpoints the elapsed; onAppReturned, on a live session, ends it if either clock reached 60 minutes, and otherwise resets the away clock, shifts step-start forward by the time away and restarts both tickers from the persisted values, or starts the deferred main timer if one was requested while away. isSessionLive (a running session or a debug preview) tells the screens whether a paused countdown may continue. On a cold start it clears a cache whose clock already reached 60 before recovery runs, and otherwise counts the time before the resume dialog is answered as away; confirmResume ends the session instead of resuming if a clock reached 60 meanwhile, and resumes the stored step with its remaining activity time carried over. Every expiry runs onSafetyNetExpired, which clears the cache and sets sessionState to Exited synchronously before emitting GoToHome. onLogout clears all per-user session state when Settings signs out.
 
       Attributes:
 
@@ -3529,7 +3551,9 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `+ rewardResult: StateFlow<RewardResult?>`
       - `+ recoveryState: StateFlow<RecoveryState>`
       - `+ isAway: StateFlow<Boolean>`
+      - `+ isSessionLive: Boolean`
       - `- clock: SessionClock`
+      - `- deferredTimerStart: DeferredTimerStart`
 
       Methods:
 
@@ -3822,8 +3846,8 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     - `RoutineStartFragment → RoutineSessionRepository`: dependency (dashed open arrow), invokes. The completed-tonight entry gate reads hasCompletedSessionForDate directly.
     - `RoutineStartFragment → RoutineStepAdapter`: composition (filled diamond at RoutineStartFragment), renders. Owns the list adapter over the Ready panel's ordered activity list.
     - `RoutineStartFragment → ActivityInfoDialogFragment`: composition (filled diamond at RoutineStartFragment), opens. Row long press passes the activity and step number through the adapter's onLongPress callback to show().
-    - `each activity fragment → RoutineViewModel`: association (solid open arrow), observes and drives. Each starts its timer through startCurrentActivityTimer with the activity's duration, collects activitySecondsRemaining for the countdown, shows the Complete Routine action once the timer reaches zero and isLastStep allows it (invoking onCompleteRoutineTapped), and handles the navigation event's GoToTransition and GoToCompletion. AudioscapeActivityFragment additionally reads isAway in onStop to pause its audio (FR-2.3).
-    - `TimesUpTransitionFragment → RoutineViewModel`: association (solid open arrow), observes and drives. Its five-second countdown calls onTransitionComplete, which re-emits GoToActivity, and the fragment collects that event to navigate to the next activity.
+    - `each activity fragment → RoutineViewModel`: association (solid open arrow), observes and drives. Each starts its timer through startCurrentActivityTimer with the activity's duration, collects activitySecondsRemaining for the countdown, shows the Complete Routine action once the timer reaches zero and isLastStep allows it (invoking onCompleteRoutineTapped), and handles the navigation event's GoToTransition and GoToCompletion. AudioscapeActivityFragment additionally reads isAway in onStop to pause its audio (FR-2.3). Each also reads isAway in onStop to pause its pre-countdown, and isSessionLive in onResume to decide whether to continue it (FR-2.3).
+    - `TimesUpTransitionFragment → RoutineViewModel`: association (solid open arrow), observes and drives. Its five-second countdown calls onTransitionComplete, which re-emits GoToActivity, and the fragment collects that event to navigate to the next activity. It reads isAway in onStop to pause the countdown and isSessionLive in onResume to continue it (FR-2.3).
     - `RoutineCompletionOverlayFragment → RoutineViewModel`: dependency (dashed open arrow), observes. It collects rewardResult for the Dream Tokens and streak display and calls reset() before auto-navigating to the Companion tab.
     - `RoutineViewModel → SessionState`: association (solid open arrow), holds. The backing _sessionState exposes sessionState, which steps Ready, InProgress, Completed, Exited.
     - `RoutineViewModel → NavigationEvent`: association (solid open arrow), emits. navigationEvent is a SharedFlow carrying GoToActivity, GoToTransition, GoToCompletion, and GoToHome to whichever screen is collecting.
@@ -3849,6 +3873,8 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     - `RewardCalculationUseCase → RoutineWindowProvider`: dependency (dashed open arrow), invokes. resolveRoutineSessionDate is the fallback when the session row cannot be read.
     - `RoutineViewModel → SessionClock`: composition (filled diamond at RoutineViewModel), derives. The ViewModel owns one SessionClock and reads the in-session, away and activity clocks from it on every ticker refresh, and drives its transitions (start, left, locked, returned, step advanced, activity timer started, resume) from the lifecycle and navigation events (FR-2.3).
     - `SessionClock → RoutinePersistenceHelper`: dependency (dashed open arrow), reads and writes. All four timing fields live in the resume cache; SessionClock keeps nothing in memory.
+    - `RoutineViewModel → DeferredTimerStart`: composition (filled diamond at RoutineViewModel), defers. startCurrentActivityTimer hands it a start requested while away, and onAppReturned takes it back and starts the timer (FR-2.3).
+    - `each activity fragment and TimesUpTransitionFragment → CountdownPause`: composition (filled diamond at the fragment), pauses. Each owns one CountdownPause for its own countdown, consulted in onStop and onResume (FR-2.3).
     - `RoutineViewModel → RoutinePersistenceHelper`: dependency (dashed open arrow), writes and reads. The resume cache is written at start and each step advance, the timing fields are also written on backgrounding, return and resume, read by the recovery check, and cleared on completion and safety-net expiry.
     - `RoutineHomeViewModel → RoutinePersistenceHelper`: dependency (dashed open arrow), reads. hasActiveSession with the cached step index produce the Resumable state.
     - `WindDownNotificationReceiver → WindDownNotificationScheduler`: dependency (dashed open arrow), invokes. It stamps the fire day, then scheduleNext keeps the one-alarm-per-day chain alive.
@@ -3935,9 +3961,9 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     10. RoutineViewModel → TimesUpTransitionFragment: navigationEvent re-emits GoToActivity with the advanced index.
     11. TimesUpTransitionFragment → AudioscapeActivityFragment: navigateToActivity(nextIndex) opens the next activity by matching its label, AudioscapeActivityFragment in this example (the mapping is in Flow 2).
     Branch, backgrounding and return (FR-2.1, FR-2.3): MainActivity.onStop calls RoutineViewModel.onAppBackgrounded(leftApp) before super.onStop(), so fragments' onStop already sees isAway, and skips the call during a configuration change such as rotation. leftApp is true only when the screen is interactive and the keyguard is not locked (PowerManager.isInteractive and KeyguardManager.isKeyguardLocked).
-    - Leaving Noctra (leftApp true; Home or another app): SessionClock.onLeft() freezes the in-session elapsed and stamps away-since. The session ticker and the activity timer stop, and isAway becomes true, so AudioscapeActivityFragment pauses its audio in onStop (team decision: leaving Noctra pauses the activity timer and audio).
+    - Leaving Noctra (leftApp true; Home or another app): SessionClock.onLeft() freezes the in-session elapsed and stamps away-since. The session ticker and the activity timer stop, and isAway becomes true, so AudioscapeActivityFragment pauses its audio in onStop (team decision: leaving Noctra pauses the activity timer and audio). In the same onStop, the activity screen's 15-second pre-countdown and the transition's 5-second countdown pause, so neither can finish while the user is away. If a main timer start is still requested while away, startCurrentActivityTimer holds it in DeferredTimerStart instead of writing step-start.
     - Screen lock (leftApp false): not backgrounding (team decision: a screen lock does not count as leaving Noctra). The in-session clock keeps counting, the away clock does not start, and the activity timer and audio keep running. onLocked() only checkpoints the elapsed and the anchor, so a process killed during the lock still counts the locked time.
-    - Return with a live session: MainActivity.onStart calls onAppReturned(). If either clock has reached 60 minutes, the session ends through onSafetyNetExpired. Otherwise onReturned() clears away-since, shifts step-start forward by the time away so the activity resumes with the remaining time it had, and moves the anchor to now so the in-session counter continues from the stored value, never 60. Both tickers restart and isAway clears, so audio resumes in onResume. Returning from a screen lock changes nothing, because the user was never away.
+    - Return with a live session: MainActivity.onStart calls onAppReturned(). If either clock has reached 60 minutes, the session ends through onSafetyNetExpired. Otherwise onReturned() clears away-since, shifts step-start forward by the time away so the activity resumes with the remaining time it had, and moves the anchor to now so the in-session counter continues from the stored value, never 60. Both tickers restart and isAway clears, so audio resumes in onResume. A main timer deferred while away starts now, with step-start written at the return. In onResume a paused pre-countdown or transition countdown continues from the time it had left, unless the session ended while the user was away. Returning from a screen lock changes nothing, because the user was never away; the countdowns kept running through the lock.
     - Cold start: onAppReturned() runs in onStart, before checkRecoveryState in onResume. If either clock already reached 60 minutes, the cache is cleared at once, so recovery finds no session. Otherwise onColdStartPendingDialog() stamps away-since if it is not set (the process died during a lock or crashed), so the time the resume dialog is on screen counts as away rather than in-session.
     Branch, expiry (in-session or away reaches 60 minutes): onSafetyNetExpired() runs one path for both. It stops the timers, synchronously clears the resume cache, and sets sessionState to Exited, so a recovery check that runs right afterwards cannot see the session, and then emits GoToHome, which returns to the Routine tab. Nothing is written to Supabase.
 
@@ -3982,7 +4008,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     10. MainActivity → RoutineViewModel: confirmResume() re-hydrates the session at the chosen step.
     11. RoutineViewModel → RoutineRepository: getActiveRoutine(userId) with parseActivitySequence and hydrateActivitySequence rebuild the playable activities; a missing routine clears the cache and ends the offer.
     12. RoutineViewModel → RewardLedgerRepository: getRewardLedger(userId) reads the current streak for the re-seeded session.
-    13. RoutineViewModel → SessionClock: if either clock has already reached 60 minutes while the dialog was on screen, the session ends through onSafetyNetExpired instead of resuming. Otherwise the active session id, chosen step index, and last activity timestamp rewrite the resume cache, and resumeAt() ends the away period, restarts the in-session clock from the stored elapsed (never 60) by moving the anchor to now, and writes step-start (FR-2.1). When the chosen step is the stored step, the activity time already used before the cold start (up to away-since, or up to now if the process died during a screen lock) is carried into the next startCurrentActivityTimer, so the activity's timer is rebuilt with the same remaining time rather than restarted (FR-2.3). Any other step starts its activity fresh. Known limit: the fragment's 15-second pre-countdown still replays before the rebuilt timer continues; the step and the remaining activity time are exact.
+    13. RoutineViewModel → SessionClock: if either clock has already reached 60 minutes while the dialog was on screen, the session ends through onSafetyNetExpired instead of resuming. Otherwise the active session id, chosen step index, and last activity timestamp rewrite the resume cache, and resumeAt() ends the away period, restarts the in-session clock from the stored elapsed (never 60) by moving the anchor to now, and writes step-start (FR-2.1). When the chosen step is the stored step, the activity time already used before the cold start (up to away-since, or up to now if the process died during a screen lock) is carried into the next startCurrentActivityTimer, so the activity's timer is rebuilt with the same remaining time rather than restarted (FR-2.3). Any other step starts its activity fresh. Known limit: the fragment's 15-second pre-countdown still replays before the rebuilt timer continues; the step and the remaining activity time are exact. Leaving Noctra during that replay pauses it like any other pre-countdown.
     14. MainActivity → RoutineStartFragment: navigateToRoutineStart() opens the start screen, which is already collecting navigation events.
     15. RoutineViewModel → RoutineStartFragment: navigationEvent emits GoToActivity with the chosen step while the session timer restarts.
     16. RoutineStartFragment → BreathingActivityFragment: navigateToActivity dispatches to the chosen step's activity by matching its label (the mapping is in Flow 2).

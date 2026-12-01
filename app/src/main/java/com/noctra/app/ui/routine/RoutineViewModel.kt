@@ -167,6 +167,13 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
     private val _isAway = MutableStateFlow(false)
     val isAway: StateFlow<Boolean> = _isAway.asStateFlow()
 
+    /** FR-2.3: a main-timer start requested while away; onAppReturned starts it. */
+    private val deferredTimerStart = DeferredTimerStart()
+
+    /** True while a session is running (or a debug preview is on screen). */
+    val isSessionLive: Boolean
+        get() = previewMode || _sessionState.value == SessionState.InProgress
+
     // ─── Navigation Events ────────────────────────────────────────────────────
 
     private val _navigationEvent = MutableSharedFlow<NavigationEvent>(extraBufferCapacity = 1)
@@ -228,6 +235,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
         _isAway.value = false
         activityDurationSeconds = 0
         pendingCarriedActivityMs = 0L
+        deferredTimerStart.clear()
     }
 
     fun startSession() {
@@ -285,6 +293,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
             _isAway.value = false
             activityDurationSeconds = 0
             pendingCarriedActivityMs = 0L
+            deferredTimerStart.clear()
             _sessionSecondsRemaining.value = clock.sessionRemainingSeconds()
 
             // Pre-populate display so the first activity shows the right time before it starts ticking
@@ -324,6 +333,10 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
             }
             return
         }
+
+        // FR-2.3: never start the main timer while the user is away — that would stamp
+        // step-start after away-since and tick behind them. onAppReturned starts it.
+        if (deferredTimerStart.deferIfAway(_isAway.value, durationSeconds)) return
 
         // FR-2.3: re-stamp step-start now that the main timer actually starts (after
         // the transition and the 15s pre-countdown). After a cold-start resume, the
@@ -413,6 +426,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
         _isAway.value = false
         activityDurationSeconds = 0
         pendingCarriedActivityMs = 0L
+        deferredTimerStart.clear()
     }
 
     // ─── Resume Logic (Recovery) ────────────────────────────────────────────
@@ -569,6 +583,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
                 )
                 activityDurationSeconds = 0
                 _isAway.value = false
+                deferredTimerStart.clear()
 
                 startSessionTimer()
                 _navigationEvent.emit(NavigationEvent.GoToActivity(_currentStepIndex.value))
@@ -627,7 +642,10 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
             clock.onReturned()
             _isAway.value = false
             startSessionTimer()
-            if (activityDurationSeconds > 0) runActivityTicker()
+            // A main timer asked to start while away starts now, from the return.
+            val deferred = deferredTimerStart.take()
+            if (deferred != null) startCurrentActivityTimer(deferred)
+            else if (activityDurationSeconds > 0) runActivityTicker()
             return
         }
         if (!RoutinePersistenceHelper.hasActiveSession()) return
@@ -762,6 +780,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
         _isAway.value = false
         activityDurationSeconds = 0
         pendingCarriedActivityMs = 0L
+        deferredTimerStart.clear()
         viewModelScope.launch {
             _navigationEvent.emit(NavigationEvent.GoToHome)
         }
