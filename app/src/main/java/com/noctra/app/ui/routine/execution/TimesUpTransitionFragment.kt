@@ -151,7 +151,8 @@ class TimesUpTransitionFragment : Fragment() {
         if (next != null) {
             cardNextUp.visibility = View.VISIBLE
             tvNextName.text = next.label
-            tvNextDuration.text = "${next.defaultDurationMinutes} minutes"
+            // FR-1.2: the next step's picked duration, else the library default.
+            tvNextDuration.text = "${com.noctra.app.domain.routine.ActivityDurationOptions.displayMinutes(next.durationSeconds)} minutes"
             ActivityIllustrations.load(ivNextIllustration, next.label)
         } else {
             cardNextUp.visibility = View.GONE

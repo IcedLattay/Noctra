@@ -110,7 +110,8 @@ class GratitudeJournalingActivityFragment : Fragment() {
         binding.etJournalEntry.requestFocus()
         val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.showSoftInput(binding.etJournalEntry, InputMethodManager.SHOW_IMPLICIT)
-        val durationSeconds = (routineViewModel.currentActivity?.defaultDurationMinutes ?: 0) * 60
+        // FR-1.2: the picked option, else the library default.
+        val durationSeconds = routineViewModel.currentActivity?.durationSeconds ?: 0
         journalTimerStarted = true
         routineViewModel.startCurrentActivityTimer(durationSeconds)
     }

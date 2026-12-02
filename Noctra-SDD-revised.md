@@ -1506,19 +1506,21 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
     - Type: Singleton object (Kotlin), pure logic
 
-    - Third onboarding step, and the second screen of the Edit Routine flow. Renders the ordered activities in a vertical RecyclerView: step number, label, duration, and illustration per row, with move up and move down chevron buttons and a long-press drag gesture (ItemTouchHelper) for reordering. Every reorder calls OnboardingViewModel.reorderActivities; the ViewModel flow re-submits the list so DiffUtil animates the move, and the drag is clamped to stay inside the list. The total routine duration is displayed below the list. Confirm is enabled whenever the list holds one to three activities (it is disabled only if every activity has been removed). The Confirm button behaves by mode: in onboarding it records step 3 and the draft, then navigates to the Health Connect education screen; in edit mode it invokes OnboardingViewModel.saveEditedRoutine, ignores further taps while saving, shows a toast on failure, and on success pops back to RoutineHomeFragment, which re-reads the saved routine on resume. Preview mode hides Confirm and loads the active routine read-only.
+  - RoutineSequencingFragment
+
+    - Third onboarding step, and the second screen of the Edit Routine flow. Renders the ordered activities in a vertical RecyclerView: step number, label, duration, and illustration per row, with move up and move down chevron buttons and a long-press drag gesture (ItemTouchHelper) for reordering. Every reorder calls OnboardingViewModel.reorderActivities; the ViewModel flow re-submits the list so DiffUtil animates the move, and the drag is clamped to stay inside the list. Tapping a row's duration opens a single-choice picker that lists only that activity's own duration options (from ActivityDurationOptions), for example "Standard · 10 cycles (3 min)"; there is no free-text or number input. The picked option goes to OnboardingViewModel.setDuration, and the row and the total update at once. The total routine duration is displayed below the list. Confirm is enabled whenever the list holds one to three activities (it is disabled only if every activity has been removed). The Confirm button behaves by mode: in onboarding it records step 3 and the draft, then navigates to the Health Connect education screen; in edit mode it invokes OnboardingViewModel.saveEditedRoutine, ignores further taps while saving, shows a toast on failure, and on success stores the new total in the local notification cache, re-registers the wind-down alarm so it moves to target bedtime minus the new total, and pops back to RoutineHomeFragment, which re-reads the saved routine on resume. Preview mode hides Confirm and loads the active routine read-only.
 
     - Type: Fragment (Kotlin), RecyclerView with ItemTouchHelper
 
   - RoutineSequencingAdapter
 
-    - ListAdapter rendering one sequencing row: the step number, illustration, label, and duration, with move up and move down chevron buttons that commit every move through the onMove callback so DiffUtil animates it.
+    - ListAdapter rendering one sequencing row: the step number, illustration, label, and duration, with move up and move down chevron buttons that commit every move through the onMove callback so DiffUtil animates it. The duration line shows the picked option and its minutes, so a row reads like "Slow-Paced Breathing · Standard (3 min)". For an activity that has options, the duration line is tappable and reports the tap through the onDurationTap callback.
 
     - Type: RecyclerView ListAdapter (Kotlin)
 
   - OnboardingSummaryFragment
 
-    - The final onboarding screen, reached from the health permission steps. Shows the formatted target bedtime, the total routine duration, up to three activity rows with their durations, and live Health Connect status badges for sleep, heart rate, and stages reading Granted or Not Granted (refreshed on every resume). The primary button runs the save sequence: persist the target bedtime, insert a new active routine_configurations row, refresh the local notification settings cache with the new bedtime and routine duration, mark onboarding complete (sets onboarding_completed, onboarding_step 5, and onboarding_completed_at), write the onboarding_complete entry to the admin log, seed the reward-ledger audit anchor at the day before the onboarding day (best effort), clear the onboarding draft, and schedule the first wind-down notification. It then requests the POST_NOTIFICATIONS permission and, on Android 12 and above, the exact-alarm permission, and relaunches MainActivity with a cleared task so the app re-runs its cold-start routing into the main flow (nested navigation graphs cannot navigate across to each other). On failure the button re-enables with a snackbar message so the user can retry.
+    - The final onboarding screen, reached from the health permission steps. Shows the formatted target bedtime, the total routine duration, up to three activity rows with each step's chosen duration (or its library default when none was picked), and live Health Connect status badges for sleep, heart rate, and stages reading Granted or Not Granted (refreshed on every resume). The primary button runs the save sequence: persist the target bedtime, insert a new active routine_configurations row, refresh the local notification settings cache with the new bedtime and routine duration, mark onboarding complete (sets onboarding_completed, onboarding_step 5, and onboarding_completed_at), write the onboarding_complete entry to the admin log, seed the reward-ledger audit anchor at the day before the onboarding day (best effort), clear the onboarding draft, and schedule the first wind-down notification. It then requests the POST_NOTIFICATIONS permission and, on Android 12 and above, the exact-alarm permission, and relaunches MainActivity with a cleared task so the app re-runs its cold-start routing into the main flow (nested navigation graphs cannot navigate across to each other). On failure the button re-enables with a snackbar message so the user can retry.
 
     - Type: Fragment (Kotlin)
 
@@ -1533,15 +1535,27 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - OnboardingViewModel
 
-    - Scoped to the root navigation graph via navGraphViewModels(R.id.nav_graph), so one instance is shared by the onboarding screens and the Edit Routine copies in main_graph; it outlives the onboarding flow and resetEditSession() clears leftover edit state. Holds targetBedtime (default "22:00"), selectedActivities, and orderedActivities as StateFlows, plus isEditMode and a saveState (Idle, Saving, Saved, Error). Also exposes maxReachedEvents, a SharedFlow emitted when a fourth activity is tapped at the cap. Operations: setBedtime; toggleActivity (one to three activities; a fourth is refused and emits maxReachedEvents, using the shared ActivitySelectionRules bound of one minimum and three maximum); confirmSelectionAndProceed; reorderActivities; getActivitySequence (maps the ordered list to RoutineActivityEntry rows with 1-based order); getTotalDurationMinutes; loadExistingRoutine (edit preload); updateStep (persists onboarding_step for cold-start resume mapping); saveDraft and restoreDraftIfEmpty (restores once per ViewModel lifetime, no-op when state already exists, skipped in edit mode); saveEditedRoutine (deactivates the old configuration and inserts the new active one through RoutineRepository.updateRoutineConfiguration, guarded against double taps); resetSaveState; resetEditSession; and previewActiveRoutine for the read-only preview flow.
+    - Scoped to the root navigation graph via navGraphViewModels(R.id.nav_graph), so one instance is shared by the onboarding screens and the Edit Routine copies in main_graph; it outlives the onboarding flow and resetEditSession() clears leftover edit state. Holds targetBedtime (default "22:00"), selectedActivities, and orderedActivities as StateFlows, plus isEditMode and a saveState (Idle, Saving, Saved, Error). Also exposes maxReachedEvents, a SharedFlow emitted when a fourth activity is tapped at the cap. Operations: setBedtime; toggleActivity (one to three activities; a fourth is refused and emits maxReachedEvents, using the shared ActivitySelectionRules bound of one minimum and three maximum); confirmSelectionAndProceed (keeps any duration already picked for an activity that stays selected); reorderActivities; setDuration (sets one step's duration to one of its options, or back to the library default); getActivitySequence (maps the ordered list to RoutineActivityEntry rows with 1-based order, adding the duration in seconds only for a step whose duration was picked); getTotalDurationMinutes (every step's seconds added together and rounded up to whole minutes, through RoutineDurations); loadExistingRoutine (edit preload, keeping each step's stored duration); updateStep (persists onboarding_step for cold-start resume mapping); saveDraft and restoreDraftIfEmpty (restores once per ViewModel lifetime, no-op when state already exists, skipped in edit mode); saveEditedRoutine (deactivates the old configuration and inserts the new active one through RoutineRepository.updateRoutineConfiguration, guarded against double taps); resetSaveState; resetEditSession; and previewActiveRoutine for the read-only preview flow.
 
     - Type: ViewModel (Kotlin), scoped via navGraphViewModels on the root graph
 
   - RoutineRepository
 
-    - Owns routine_configurations and the read-only activity_library seed table. getActivityLibrary returns the seeded activities ordered by sort_order; hydrateActivitySequence loads an entire stored sequence in one query and parseActivitySequence converts the JSONB activity_sequence column into RoutineActivityEntry rows. getActiveRoutine returns the user's row where is_active is true. saveRoutineConfiguration (onboarding) and updateRoutineConfiguration (edit) both deactivate every existing configuration for the user and then insert the new row as the single active one, building the activity_sequence JSONB from the ordered entries; the deactivation and the insert are two separate PostgREST operations.
+    - Owns routine_configurations and the read-only activity_library seed table. getActivityLibrary returns the seeded activities ordered by sort_order; hydrateActivitySequence loads an entire stored sequence in one query and gives each step the duration stored on its entry, falling back to the library default when the entry has none; parseActivitySequence converts the JSONB activity_sequence column into RoutineActivityEntry rows and ignores keys it does not know, so a routine saved by a newer version still loads. getActiveRoutine returns the user's row where is_active is true. saveRoutineConfiguration (onboarding) and updateRoutineConfiguration (edit) both deactivate every existing configuration for the user and then insert the new row as the single active one, building the activity_sequence JSONB from the ordered entries; the deactivation and the insert are two separate PostgREST operations.
 
     - Type: Repository (Kotlin), Supabase PostgREST client
+
+  - ActivityDurationOptions
+
+    - The duration options each activity offers, in the activity's own unit, with the minutes shown as a worked-out value. Breathing: Short 5, Standard 10 or Long 20 cycles, each cycle one full 19-second 4-7-8 breath. Progressive Muscle Relaxation: Quick 4, Standard 8 or Long 12 muscle groups; the app has 5 groups, so it goes through them in order and loops back to the first one (8 = groups 1-2-3-4-5-1-2-3), and the minutes come from the real 20-second group length. Bedtime Stretching: Quick 3 (the first three stretches) or Full 5, each stretch always done fully. Gratitude Journaling and Bedtime To-Do List: 3, 5 or 10 minutes. Reading: 10, 15 or 25 minutes. Warm Shower: 10, 15 or 20 minutes. White/Pink Noise, Mindfulness and Low-Stimulus Audio: 5 minutes or Full track, where Full track is the audio file's real length; there is no 10-minute option because every file is about 10 minutes long, and no option is longer than its file. The option sets live in the app code instead of the activity_library seed, because a seed column would need a second database migration and quick_mode is the only migration in the refactor. Their lengths are worked out from the same content the activity screens run (the breath cycle, the muscle-group and stretch step tables, the audio file lengths), so the minutes a user picks match what runs. It also supplies the row text, the picker lines, the shortest option per activity, and the "Current (N min)" choice described under Data Design. Pure Kotlin, unit tested on the JVM.
+
+    - Type: Singleton object (Kotlin), pure logic
+
+  - RoutineDurations
+
+    - Works out the routine total: every step's seconds added together and rounded up to whole minutes. Rounding up opens the routine window slightly early, which is safe; rounding down could open it late and let the routine run past bedtime. The 15-second get-ready countdown before each activity and the 5-second countdown between activities are not part of the total. Used by OnboardingViewModel for the saved total and by the routine start screen for the total it shows.
+
+    - Type: Singleton object (Kotlin), pure logic
 
   - UserProfileRepository
 
@@ -1646,12 +1660,14 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<Fragment>>`
 
-      Role: Third onboarding step and second Edit Routine screen. Renders the ordered list through RoutineSequencingAdapter, shows the total routine duration, and sends every chevron or drag move through moveItem into reorderActivities. Confirm is enabled for one to three activities. Confirm behaves by mode: onboarding records step 3 and the draft and navigates to the Health Connect education screen; edit mode invokes saveEditedRoutine, ignoring further taps while Saving, popping back to Routine Home on Saved, and showing a toast on Error; preview mode loads the active routine read-only and hides Confirm.
+      Role: Third onboarding step and second Edit Routine screen. Renders the ordered list through RoutineSequencingAdapter, shows the total routine duration, and sends every chevron or drag move through moveItem into reorderActivities. A tap on a row's duration opens showDurationPicker, which lists only that activity's options and passes the pick to setDuration. Confirm is enabled for one to three activities. Confirm behaves by mode: onboarding records step 3 and the draft and navigates to the Health Connect education screen; edit mode invokes saveEditedRoutine, ignoring further taps while Saving; on Saved it calls refreshWindDownAlarm (new total into the notification cache, then the wind-down alarm re-registered) and pops back to Routine Home; on Error it shows a toast; preview mode loads the active routine read-only and hides Confirm.
 
       Methods:
 
       - `+ onViewCreated()`
       - `- moveItem(from: Int, to: Int)`
+      - `- showDurationPicker(activity: Activity)`
+      - `- refreshWindDownAlarm(totalMinutes: Int)`
       - `- setupRecyclerView()`
       - `- observeActivities()`
       - `- observeSaveState()`
@@ -1662,11 +1678,12 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<ListAdapter>>`
 
-      Role: ListAdapter rendering one sequencing row with the step number, illustration, label, duration, and move up and move down chevrons. Chevron taps commit through the onMove callback so DiffUtil animates the move; long-press dragging is owned by the fragment's ItemTouchHelper.
+      Role: ListAdapter rendering one sequencing row with the step number, illustration, label, duration, and move up and move down chevrons. The duration line shows the picked option and its minutes (for example "Standard (3 min)") and, for an activity with options, is tappable through onDurationTap. Chevron taps commit through the onMove callback so DiffUtil animates the move; long-press dragging is owned by the fragment's ItemTouchHelper.
 
       Attributes:
 
       - `- onMove: (from: Int, to: Int) -> Unit`
+      - `- onDurationTap: (activity: Activity) -> Unit`
 
       Methods:
 
@@ -1740,6 +1757,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `+ isActivitySelected(activity: Activity): Boolean`
       - `+ confirmSelectionAndProceed()`
       - `+ reorderActivities(from: Int, to: Int)`
+      - `+ setDuration(activityId: String, seconds: Int?)`
       - `+ getActivitySequence(): List<RoutineActivityEntry>`
       - `+ getTotalDurationMinutes(): Int`
       - `+ loadExistingRoutine(activities: List<Activity>, bedtime: String)`
@@ -1771,6 +1789,42 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `+ parseActivitySequence(jsonArray: JsonArray): List<RoutineActivityEntry>`
       - `+ saveRoutineConfiguration(userId: String, activitySequence: List<RoutineActivityEntry>, totalDurationMinutes: Int): RoutineConfiguration`
       - `+ updateRoutineConfiguration(userId: String, activitySequence: List<RoutineActivityEntry>, totalDurationMinutes: Int): RoutineConfiguration`
+
+    - ActivityDurationOptions
+
+      Stereotype: `<<object>>`
+
+      Role: The duration options each activity offers, kept in the app code instead of the activity_library seed (a seed column would need a second migration, and quick_mode is the only migration in the refactor). Each option's seconds come from the content the activity screens run. Also builds the row text, the picker lines, and the "Current (N min)" choice for an old default that is not one of the options.
+
+      Methods:
+
+      - `+ optionsFor(label: String): List<DurationOption>`
+      - `+ hasOptions(label: String): Boolean`
+      - `+ shortest(label: String): DurationOption?`
+      - `+ optionFor(label: String, seconds: Int): DurationOption?`
+      - `+ countFor(activity: Activity): Int?`
+      - `+ displayMinutes(seconds: Int): String`
+      - `+ showsCurrent(activity: Activity): Boolean`
+      - `+ rowText(activity: Activity): String`
+      - `+ choicesFor(activity: Activity): List<DurationChoice>`
+
+    - DurationOption
+
+      Stereotype: `<<data class>>`
+
+      Attributes: name (for example "Standard", empty for plain minutes), detail (for example "10 cycles"), count (how many muscle groups or stretches to run), seconds; rowText and pickerText are worked out from them.
+
+    - RoutineDurations
+
+      Stereotype: `<<object>>`
+
+      Role: The routine total: every step's seconds added together and rounded up to whole minutes. The get-ready and transition countdowns are not counted.
+
+      Methods:
+
+      - `+ totalSeconds(stepSeconds: List<Int>): Int`
+      - `+ totalMinutes(stepSeconds: List<Int>): Int`
+      - `+ totalMinutesOf(activities: List<Activity>): Int`
 
     - UserProfileRepository
 
@@ -1870,6 +1924,11 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     - `OnboardingViewModel → ActivitySelectionRules`: dependency (dashed open arrow), delegates. toggleActivity hands the current selection to toggle, which returns the new list and whether a fourth add was refused.
     - `ActivityLibraryFragment → ActivitySelectionRules`: dependency (dashed open arrow), reads. The banner text, the max-reached state, and the Continue guard use isValid and isAtMax.
     - `RoutineSequencingFragment → ActivitySelectionRules`: dependency (dashed open arrow), reads. The Confirm guard uses isValid.
+    - `RoutineSequencingFragment → ActivityDurationOptions`: dependency (dashed open arrow), reads. The duration picker lists choicesFor the tapped activity.
+    - `RoutineSequencingAdapter → ActivityDurationOptions`: dependency (dashed open arrow), reads. Each row's duration text comes from rowText.
+    - `RoutineSequencingFragment → NotificationPreferences`: dependency (dashed open arrow), invokes updateCachedSettings with the new total after an Edit Routine save.
+    - `RoutineSequencingFragment → WindDownNotificationScheduler`: dependency (dashed open arrow), invokes scheduleNext after an Edit Routine save so the alarm moves to the new window.
+    - `OnboardingViewModel → RoutineDurations`: dependency (dashed open arrow), delegates. getTotalDurationMinutes adds the step seconds and rounds up.
     - `ActivityLibraryFragment → RoutineRepository`: dependency (dashed open arrow), loads the activity library and, in edit mode, the active routine for preloading.
     - `ActivityLibraryFragment → UserProfileRepository`: dependency (dashed open arrow), reads the profile bedtime for the edit preload.
     - `OnboardingSummaryFragment → RoutineRepository`: dependency (dashed open arrow), invokes saveRoutineConfiguration for the new active routine.
@@ -1888,7 +1947,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
     Summary: Seven flows cover this transaction: set your bedtime, choose activities, arrange routine, save and finish, fresh-process resume, edit activities, and edit order. Participants are listed in left-to-right order, and each flow draws only the subset its steps use. Solid arrows are calls, dashed arrows are returns; bracketed text marks a branch condition.
 
-    Participants (left to right): User, MainActivity, BedtimeConfigFragment, BedtimePickerBottomSheet, ActivityLibraryFragment, ActivityGridAdapter, RoutineSequencingFragment, RoutineSequencingAdapter, ActivityIllustrations, OnboardingSummaryFragment, OnboardingViewModel, RoutineRepository, UserProfileRepository, AppLogRepository, NotificationPreferences, RewardLedgerRepository, WindDownNotificationScheduler, HealthConnectPermissionHelper, Supabase PostgREST client.
+    Participants (left to right): User, MainActivity, BedtimeConfigFragment, BedtimePickerBottomSheet, ActivityLibraryFragment, ActivityGridAdapter, RoutineSequencingFragment, RoutineSequencingAdapter, ActivityIllustrations, ActivityDurationOptions, OnboardingSummaryFragment, OnboardingViewModel, RoutineRepository, UserProfileRepository, AppLogRepository, NotificationPreferences, RewardLedgerRepository, WindDownNotificationScheduler, HealthConnectPermissionHelper, Supabase PostgREST client.
 
     Flow 1: Set your bedtime
 
@@ -1928,6 +1987,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     7. RoutineSequencingAdapter → RoutineSequencingFragment: onMove reports the chevron move; the long-press drag converges on the same moveItem(from, to).
     8. RoutineSequencingFragment → OnboardingViewModel: reorderActivities(from, to) moves the entry.
     9. OnboardingViewModel → RoutineSequencingFragment: emit the updated list; DiffUtil animates the move, the step numbers renumber, and the total duration updates.
+    Optional, change a duration: User → RoutineSequencingAdapter: tap a row's duration; onDurationTap reaches RoutineSequencingFragment, which asks ActivityDurationOptions for choicesFor(activity) and shows only those options. The user picks one; RoutineSequencingFragment → OnboardingViewModel: setDuration(activityId, seconds). OnboardingViewModel → RoutineSequencingFragment: emit the updated list; the row shows the new option, for example "Standard (3 min)", and the total updates.
     10. User → RoutineSequencingFragment: tap Confirm, enabled when one to three activities are in the list.
     11. RoutineSequencingFragment → OnboardingViewModel: updateStep(userId, 3) and saveDraft(userId) record step 3 and the draft.
     12. OnboardingViewModel → UserProfileRepository: updateOnboardingStep(userId, 3) and saveDraft(userId, bedtime, activityIds) persist.
@@ -1994,11 +2054,15 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     7. RoutineSequencingAdapter → RoutineSequencingFragment: onMove reports the chevron move; the long-press drag converges on the same moveItem(from, to).
     8. RoutineSequencingFragment → OnboardingViewModel: reorderActivities(from, to) moves the entry.
     9. OnboardingViewModel → RoutineSequencingFragment: emit the updated list; DiffUtil animates the move and the total duration updates.
+    Optional, change a duration: the same steps as in Flow 3; the seeded rows already show each step's stored duration, or "Current (N min)" for an old default that is not one of the options.
     10. User → RoutineSequencingFragment: tap Confirm; further taps are ignored while Saving.
     11. RoutineSequencingFragment → OnboardingViewModel: saveEditedRoutine(userId) guards double taps and sets saveState to Saving; the fragment disables the button and shows Saving...
     12. OnboardingViewModel → RoutineRepository: updateRoutineConfiguration(userId, entries, totalMinutes) deactivates the old rows and inserts the new active row.
     13. RoutineRepository → Supabase PostgREST client: update() then insert() as two separate operations.
-    14. OnboardingViewModel → RoutineSequencingFragment: saveState becomes Saved; the fragment shows the Routine updated toast, resets the edit session, and pops back to Routine Home, whose resume re-reads the routine.
+    14. OnboardingViewModel → RoutineSequencingFragment: saveState becomes Saved.
+    15. RoutineSequencingFragment → NotificationPreferences: updateCachedSettings(context, durationMinutes) stores the new total.
+    16. RoutineSequencingFragment → WindDownNotificationScheduler: scheduleNext(context) re-registers the wind-down alarm at target bedtime minus the new total (the one-notification-per-day guard still applies).
+    17. RoutineSequencingFragment → User: shows the Routine updated toast, resets the edit session, and pops back to Routine Home, whose resume re-reads the routine and its window.
     Branch, save failure: updateRoutineConfiguration() throws; saveState becomes Error and RoutineSequencingFragment shows the failure toast, resets saveState to Idle, and re-enables Confirm for a retry.
 
 - Data Design
@@ -2144,7 +2208,19 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
     - `reward_ledger`: the save sequence stamps the `last_session_date` audit anchor at the day before the onboarding day (best effort); the row itself is seeded alongside the profile at first sign-in (Section 1.1).
 
-    - Local SharedPreferences: the save sequence refreshes the cached bedtime and routine duration held in the notification preferences, which the wind-down scheduler reads (Section 2.6).
+    - Local SharedPreferences: the save sequence refreshes the cached bedtime and routine duration held in the notification preferences, which the wind-down scheduler reads (Section 2.6). The Edit Routine save refreshes the cached duration too and re-registers the alarm, so the alarm follows a changed total.
+
+    - Step durations (`activity_sequence` entries): each entry is `{"activity_id", "order", "duration_seconds"}`. `duration_seconds` is the chosen option's length in seconds and is optional, so no migration was needed. It is written only when the user picked a duration for that step.
+
+      - An entry without `duration_seconds` (any routine saved before durations were selectable) falls back to `activity_library.default_duration_minutes` and runs exactly as before.
+      - If that old default is not one of the activity's options (Breathing 5, Progressive Muscle Relaxation 8, Bedtime Stretching 7 minutes), the duration picker shows an extra choice, "Current (N min)", already selected next to the normal options. Leaving it alone keeps the entry without `duration_seconds`; picking another option replaces it.
+      - When a routine is loaded, a stored `duration_seconds` always wins over the library default.
+
+    - `total_duration_minutes` is recomputed from the entries on every save: all step seconds added together, rounded up to whole minutes. The routine window opens at target bedtime minus this total, so rounding up can only open it early, never late. The 15-second get-ready countdown and the 5-second countdown between activities are not part of any option or of the total.
+
+    - Where the option sets live: in the app code (ActivityDurationOptions), not in the `activity_library` seed. Putting them in the seed would need a new column, which is a second database migration, and quick_mode is the only migration in the refactor. `activity_library` is unchanged.
+
+    - Stretching acceptance criterion, reworded: the earlier wording, "No Stretching option falls below the minimum needed to fit all five stretches", came from the old idea of typing free minutes, where a short setting could cut a stretch in half. With fixed options counted in whole stretches that can no longer happen, so the criterion now reads: "Every Stretching option runs whole stretches; no stretch is cut short." Quick runs the first three stretches fully; Full runs all five.
 
     <br>
     

@@ -54,9 +54,10 @@ class BreathingActivityFragment : Fragment() {
     // "timer = 0 -> freeze" check ignores the VM's leftover 0 value.
     private var breathingTimerStarted = false
 
-    private val INHALE_MS = 4_000L
-    private val HOLD_MS = 7_000L
-    private val EXHALE_MS = 8_000L
+    // 4-7-8 breath, shared with the duration options (BreathingContent).
+    private val INHALE_MS = BreathingContent.INHALE_MS
+    private val HOLD_MS = BreathingContent.HOLD_MS
+    private val EXHALE_MS = BreathingContent.EXHALE_MS
     private val CIRCLE_MIN_SCALE = 0.6f
     private val CIRCLE_MAX_SCALE = 1.0f
 
@@ -151,7 +152,8 @@ class BreathingActivityFragment : Fragment() {
         binding.breathingPanel.visibility = View.VISIBLE
         startBreathingLoop()
         breathingTimerStarted = true
-        val durationSeconds = (routineViewModel.currentActivity?.defaultDurationMinutes ?: 0) * 60
+        // FR-1.2: the picked option (cycles × 19 s), else the library default.
+        val durationSeconds = routineViewModel.currentActivity?.durationSeconds ?: 0
         routineViewModel.startCurrentActivityTimer(durationSeconds)
     }
 
