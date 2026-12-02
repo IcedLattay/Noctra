@@ -19,6 +19,7 @@ import androidx.navigation.fragment.findNavController
 import com.noctra.app.R
 import com.noctra.app.databinding.FragmentGratitudeJournalingActivityBinding
 import com.noctra.app.ui.routine.RoutineViewModel
+import com.noctra.app.ui.routine.execution.CountdownPause
 import com.noctra.app.ui.routine.execution.navigateToRoutineHome
 import com.noctra.app.ui.routine.execution.shouldLeaveRoutineScreens
 import kotlinx.coroutines.launch
@@ -53,6 +54,8 @@ class GratitudeJournalingActivityFragment : Fragment() {
     private val routineViewModel: RoutineViewModel by activityViewModels()
 
     private var preCountdownTimer: CountDownTimer? = null
+    // FR-2.3: leaving Noctra pauses the pre-countdown; a screen lock does not.
+    private val preCountdownPause = CountdownPause()
 
     // Session 5 (R7): true once the real journal timer starts, so the
     // "timer = 0" lock doesn't fire on the VM's leftover 0 value.
@@ -109,20 +112,25 @@ class GratitudeJournalingActivityFragment : Fragment() {
         binding.etJournalEntry.requestFocus()
         val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.showSoftInput(binding.etJournalEntry, InputMethodManager.SHOW_IMPLICIT)
-        val durationSeconds = (routineViewModel.currentActivity?.defaultDurationMinutes ?: 0) * 60
+        // FR-1.2: the picked option, else the library default.
+        val durationSeconds = routineViewModel.currentActivity?.durationSeconds ?: 0
         journalTimerStarted = true
         routineViewModel.startCurrentActivityTimer(durationSeconds)
     }
 
-    private fun startPreCountdown() {
-        preCountdownTimer = object : CountDownTimer((PRE_COUNTDOWN_SECONDS * 1000L) + 500L, 1000L) {
+    private fun startPreCountdown(totalMs: Long = (PRE_COUNTDOWN_SECONDS * 1000L) + 500L) {
+        preCountdownPause.onStarted(totalMs)
+        preCountdownTimer = object : CountDownTimer(totalMs, 1000L) {
             override fun onTick(millisUntilFinished: Long) {
+                preCountdownPause.onTick(millisUntilFinished)
                 val secs = (millisUntilFinished / 1000L).coerceAtMost(PRE_COUNTDOWN_SECONDS)
                 updatePreTimer(secs)
                 val colorRes = if (secs <= 5) R.color.timer_red else R.color.timer_green
                 binding.tvPreTimer.setTextColor(ContextCompat.getColor(requireContext(), colorRes))
             }
             override fun onFinish() {
+                preCountdownPause.onFinished()
+                preCountdownTimer = null
                 updatePreTimer(0)
                 showJournalPanel()
             }
@@ -222,6 +230,21 @@ class GratitudeJournalingActivityFragment : Fragment() {
         // Wireframe only shows default color and red near the end — no green phase.
         val colorRes = if (seconds <= 5) R.color.timer_red else R.color.timer_default
         binding.tvTimer.setTextColor(ContextCompat.getColor(requireContext(), colorRes))
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // FR-2.3: leaving Noctra pauses the pre-countdown (MainActivity sets isAway
+        // before fragments stop), so it cannot start the activity timer while away.
+        if (preCountdownPause.shouldPauseOnStop(routineViewModel.isAway.value)) {
+            preCountdownTimer?.cancel()
+            preCountdownTimer = null
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        preCountdownPause.takeResume(routineViewModel.isSessionLive)?.let { startPreCountdown(it) }
     }
 
     override fun onDestroyView() {
