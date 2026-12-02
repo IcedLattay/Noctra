@@ -68,4 +68,56 @@ class WindowFollowsDurationTest {
         assertTrue(RoutineWindowProvider.isTimeInWindow(LocalTime.of(23, 53), "00:15", total))
         assertFalse(RoutineWindowProvider.isTimeInWindow(LocalTime.of(23, 52), "00:15", total))
     }
+
+    // --- FR-1.3 regression tests ---
+
+    private fun step(seconds: Int) = breathing(seconds)
+
+    private fun inWindow(hour: Int, minute: Int, bedtime: String, total: Int) =
+        RoutineWindowProvider.isTimeInWindow(LocalTime.of(hour, minute), bedtime, total)
+
+    @Test
+    fun `window runs from bedtime minus total to 60 minutes after bedtime`() {
+        val total = RoutineDurations.totalMinutesOf(listOf(step(190), step(160), step(279))) // 629 s
+        assertEquals(11, total)
+        assertEquals(
+            LocalDateTime.of(2026, 12, 2, 21, 49),
+            WindDownNotificationScheduler.computeNextTrigger("22:00:00", total, afternoon)
+        )
+        assertFalse(inWindow(21, 48, "22:00:00", total))
+        assertTrue(inWindow(21, 49, "22:00:00", total))
+        assertTrue(inWindow(23, 0, "22:00:00", total))
+        assertFalse(inWindow(23, 1, "22:00:00", total))
+    }
+
+    @Test
+    fun `bedtime after midnight opens the window the evening before`() {
+        assertEquals(
+            LocalDateTime.of(2026, 12, 2, 23, 45),
+            WindDownNotificationScheduler.computeNextTrigger("00:30", 45, afternoon)
+        )
+        assertFalse(inWindow(23, 44, "00:30", 45))
+        assertTrue(inWindow(23, 45, "00:30", 45))
+        assertTrue(inWindow(0, 0, "00:30", 45))
+        assertTrue(inWindow(1, 30, "00:30", 45))
+        assertFalse(inWindow(1, 31, "00:30", 45))
+    }
+
+    @Test
+    fun `window that opens before midnight can close after it`() {
+        assertFalse(inWindow(23, 18, "23:30", 11))
+        assertTrue(inWindow(23, 19, "23:30", 11))
+        assertTrue(inWindow(0, 0, "23:30", 11))
+        assertTrue(inWindow(0, 30, "23:30", 11))
+        assertFalse(inWindow(0, 31, "23:30", 11))
+    }
+
+    @Test
+    fun `alarm goes to tomorrow once today's opening time has arrived`() {
+        val atOpening = LocalDateTime.of(2026, 12, 2, 21, 49)
+        assertEquals(
+            LocalDateTime.of(2026, 12, 3, 21, 49),
+            WindDownNotificationScheduler.computeNextTrigger("22:00", 11, atOpening)
+        )
+    }
 }
