@@ -18,6 +18,8 @@ import com.noctra.app.databinding.FragmentGenericTimerActivityBinding
 import com.noctra.app.domain.routine.ActivityDurationOptions
 import com.noctra.app.ui.routine.RoutineViewModel
 import com.noctra.app.ui.routine.execution.CountdownPause
+import com.noctra.app.ui.routine.execution.navigateToRoutineHome
+import com.noctra.app.ui.routine.execution.shouldLeaveRoutineScreens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -161,8 +163,20 @@ class GenericTimerActivityFragment : Fragment() {
                 launch {
                     routineViewModel.navigationEvent.collect { handleNavigationEvent(it) }
                 }
+                launch {
+                    routineViewModel.sessionState.collect { state ->
+                        if (routineViewModel.shouldLeaveRoutineScreens(state)) leaveToRoutineHome()
+                    }
+                }
             }
         }
+    }
+
+    /** FR-2.2: session expired or suspended — stop the frame loop and go to the routine home. */
+    private fun leaveToRoutineHome() {
+        preCountdownTimer?.cancel()
+        stopFrameLoop()
+        navigateToRoutineHome()
     }
 
     private fun handleNavigationEvent(event: RoutineViewModel.NavigationEvent) {
@@ -175,6 +189,7 @@ class GenericTimerActivityFragment : Fragment() {
                 stopFrameLoop()
                 findNavController().navigate(R.id.routineCompletionOverlayFragment)
             }
+            is RoutineViewModel.NavigationEvent.GoToHome -> leaveToRoutineHome()
             else -> {}
         }
     }

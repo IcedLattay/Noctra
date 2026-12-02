@@ -26,9 +26,14 @@ import com.noctra.app.databinding.DialogResumeRoutineBinding
  * anywhere (e.g. also the "Resume Routine" button mentioned on the Routines
  * tab in the wireframe, if that ever needs to reopen this same dialog).
  *
- * Usage (see task 7 for the real wiring):
+ * FR-2.2: when [ARG_SHOW_REASON] is true (5–60 minutes away, which restarts the
+ * routine at activity 1), the dialog adds the reason line (DC-05 → Option B):
+ * "You were away a while, so the wind-down has cooled. Let's start fresh."
+ *
+ * Usage (real wiring: MainActivity.showResumeDialogIfNeeded):
  *   ResumeRoutineDialogFragment.newInstance(
- *       currentStepIndex = 1, totalSteps = 3, awayMinutes = 3
+ *       currentStepIndex = 0, totalSteps = routineActivityCount, awayMinutes = 12,
+ *       showReason = true
  *   ).show(supportFragmentManager, ResumeRoutineDialogFragment.TAG)
  *
  *   supportFragmentManager.setFragmentResultListener(
@@ -56,22 +61,27 @@ class ResumeRoutineDialogFragment : DialogFragment() {
         private const val ARG_CURRENT_STEP_INDEX = "current_step_index"
         private const val ARG_TOTAL_STEPS = "total_steps"
         private const val ARG_AWAY_MINUTES = "away_minutes"
+        private const val ARG_SHOW_REASON = "show_reason"
 
         /**
          * @param currentStepIndex 0-based index of the activity to resume at.
-         * @param totalSteps Total number of activities in this routine (should be 3).
-         * @param awayMinutes Rounded minutes since last_activity_timestamp.
+         * @param totalSteps Total number of activities in this routine (its real
+         *   activity count — routines are no longer fixed at 3).
+         * @param awayMinutes Rounded minutes of continuous time away (away-since).
+         * @param showReason True for 5–60 minutes away: shows the reason line.
          */
         fun newInstance(
             currentStepIndex: Int,
             totalSteps: Int,
-            awayMinutes: Long
+            awayMinutes: Long,
+            showReason: Boolean
         ): ResumeRoutineDialogFragment {
             return ResumeRoutineDialogFragment().apply {
                 arguments = Bundle().apply {
                     putInt(ARG_CURRENT_STEP_INDEX, currentStepIndex)
                     putInt(ARG_TOTAL_STEPS, totalSteps)
                     putLong(ARG_AWAY_MINUTES, awayMinutes)
+                    putBoolean(ARG_SHOW_REASON, showReason)
                 }
             }
         }
@@ -119,6 +129,9 @@ class ResumeRoutineDialogFragment : DialogFragment() {
             "Resume at Step ${currentStepIndex + 1} of $totalSteps"
         binding.tvAwayDuration.text =
             "Away for ~$awayMinutes min"
+        // FR-2.2 reason line — the text lives in the layout; shown only for 5–60 min.
+        binding.tvReasonLine.visibility =
+            if (arguments?.getBoolean(ARG_SHOW_REASON) == true) View.VISIBLE else View.GONE
 
         renderProgressDots(totalSteps, currentStepIndex)
 

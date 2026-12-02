@@ -117,6 +117,22 @@
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <!-- FR-2.2 reason line (DC-05 → Option B): shown only when 5–60 min away
+         restarts the routine at activity 1. GONE otherwise. -->
+    <TextView
+        android:id="@+id/tvReasonLine"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center"
+        android:text="You were away a while, so the wind-down has cooled. Let's start fresh."
+        android:textColor="#2C1769"
+        android:textSize="13sp"
+        android:visibility="gone"
+        app:layout_constraintTop_toBottomOf="@id/cardResumeInfo"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
     <!-- Resume Routine (primary) -->
     <Button
         android:id="@+id/btnResumeRoutine"
@@ -135,7 +151,7 @@
         app:icon="@drawable/ic_resume"
         app:iconGravity="textStart"
         app:iconTint="#FFFFFF"
-        app:layout_constraintTop_toBottomOf="@id/cardResumeInfo"
+        app:layout_constraintTop_toBottomOf="@id/tvReasonLine"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 

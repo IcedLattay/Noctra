@@ -162,13 +162,28 @@ class TimesUpTransitionFragment : Fragment() {
     private fun observeNavigation() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                routineViewModel.navigationEvent.collect { event ->
-                    if (event is RoutineViewModel.NavigationEvent.GoToActivity) {
-                        navigateToActivity(event.index)
+                launch {
+                    routineViewModel.navigationEvent.collect { event ->
+                        when (event) {
+                            is RoutineViewModel.NavigationEvent.GoToActivity -> navigateToActivity(event.index)
+                            is RoutineViewModel.NavigationEvent.GoToHome -> leaveToRoutineHome()
+                            else -> {}
+                        }
+                    }
+                }
+                launch {
+                    routineViewModel.sessionState.collect { state ->
+                        if (routineViewModel.shouldLeaveRoutineScreens(state)) leaveToRoutineHome()
                     }
                 }
             }
         }
+    }
+
+    /** FR-2.2: session expired or suspended during the transition — go to the routine home. */
+    private fun leaveToRoutineHome() {
+        countdownJob?.cancel()
+        navigateToRoutineHome()
     }
 
     private fun startCountdown(fromSeconds: Int = COUNTDOWN_SECONDS) {

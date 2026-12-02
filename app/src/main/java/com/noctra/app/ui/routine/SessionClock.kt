@@ -19,6 +19,13 @@ import com.noctra.app.data.utils.RoutinePersistenceHelper
  *    (Leader Decision 2).
  *
  * The session is expired when EITHER in-session or away reaches 60 minutes.
+ *
+ * FR-2.2 Warm Shower exception (Leader Decision 3): leaving Noctra while the Warm
+ * Shower timer runs does NOT count as away until that timer ends. This is stored as
+ * an away-since in the FUTURE (the instant the shower timer ends): until then away
+ * elapsed is 0 and the in-session and activity clocks keep running; from then on the
+ * normal rules apply. No extra persisted field — a relaunch derives the same values.
+ * Hence the in-session and activity clocks count up to min(now, away-since).
  */
 class SessionClock(private val now: () -> Long = System::currentTimeMillis) {
 
@@ -30,13 +37,27 @@ class SessionClock(private val now: () -> Long = System::currentTimeMillis) {
 
     // ─── Reads ────────────────────────────────────────────────────────────
 
+    /** An away-since is recorded (it may still be in the future — Warm Shower exception). */
     fun isAway(): Boolean = p.getAwaySince() != 0L
+
+    /** The away clock is actually running now (away-since recorded and reached). */
+    fun isAwayNow(): Boolean {
+        val awaySince = p.getAwaySince()
+        return awaySince != 0L && now() >= awaySince
+    }
+
+    /** Where the in-session and activity clocks stop: away-since if reached, else now. */
+    private fun countingEnd(): Long {
+        val t = now()
+        val awaySince = p.getAwaySince()
+        return if (awaySince != 0L) minOf(t, awaySince) else t
+    }
 
     fun inSessionElapsed(): Long {
         val stored = p.getInSessionElapsedMillis()
         val anchor = p.getInSessionAnchor()
-        if (isAway() || anchor == 0L) return stored
-        return stored + (now() - anchor).coerceAtLeast(0L)
+        if (anchor == 0L) return stored
+        return stored + (countingEnd() - anchor).coerceAtLeast(0L)
     }
 
     fun awayElapsed(): Long {
@@ -65,9 +86,7 @@ class SessionClock(private val now: () -> Long = System::currentTimeMillis) {
     fun activityElapsedAtLeave(): Long {
         val stepStart = p.getStepStart()
         if (stepStart == 0L) return 0L
-        val awaySince = p.getAwaySince()
-        val end = if (awaySince != 0L) awaySince else now()
-        return (end - stepStart).coerceAtLeast(0L)
+        return (countingEnd() - stepStart).coerceAtLeast(0L)
     }
 
     // ─── Writes ───────────────────────────────────────────────────────────
@@ -84,8 +103,19 @@ class SessionClock(private val now: () -> Long = System::currentTimeMillis) {
     /** User left Noctra (Home / another app): freeze in-session, start the away clock. */
     fun onLeft() {
         if (isAway()) return
-        p.setInSessionElapsedMillis(inSessionElapsed())
+        fold()
         p.setAwaySince(now())
+    }
+
+    /**
+     * FR-2.2 Warm Shower exception: user left Noctra while an exempt activity's timer
+     * runs. Not away until [awayStartsAt] (the instant that timer ends); in-session and
+     * activity time keep counting until then, after which the away clock runs.
+     */
+    fun onLeftDuringExemptActivity(awayStartsAt: Long) {
+        if (isAway()) return
+        fold()
+        p.setAwaySince(maxOf(awayStartsAt, now()))
     }
 
     /**
@@ -102,6 +132,9 @@ class SessionClock(private val now: () -> Long = System::currentTimeMillis) {
         val awaySince = p.getAwaySince()
         if (awaySince == 0L) return
         val t = now()
+        // Bank in-session time up to away-since (non-zero only for the Warm Shower
+        // exception, where time before away-since was still in-session).
+        p.setInSessionElapsedMillis(inSessionElapsed())
         val stepStart = p.getStepStart()
         if (stepStart != 0L) p.setStepStart(stepStart + (t - awaySince).coerceAtLeast(0L))
         p.setInSessionAnchor(t)
@@ -133,6 +166,7 @@ class SessionClock(private val now: () -> Long = System::currentTimeMillis) {
     fun resumeAt(exactStep: Boolean): Long {
         val carried = if (exactStep) activityElapsedAtLeave() else 0L
         val t = now()
+        p.setInSessionElapsedMillis(inSessionElapsed())
         p.setInSessionAnchor(t)
         p.clearAwaySince()
         p.setStepStart(t - carried)
@@ -146,7 +180,7 @@ class SessionClock(private val now: () -> Long = System::currentTimeMillis) {
      */
     fun onColdStartPendingDialog() {
         if (isAway()) return
-        p.setInSessionElapsedMillis(inSessionElapsed())
+        fold()
         p.setAwaySince(now())
     }
 
