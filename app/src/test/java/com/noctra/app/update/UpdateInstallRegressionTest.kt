@@ -39,15 +39,20 @@ class UpdateInstallRegressionTest {
 
     private val h = RoutinePersistenceHelper
 
-    /** Every RoutinePersistenceHelper field (8: FR-2.1/2.3 timing + FR-1.1 total steps). */
+    /**
+     * Every RoutinePersistenceHelper field (9: FR-2.1/2.3 timing + FR-1.1 total steps
+     * + FR-1.4 quick mode).
+     */
     private data class Snapshot(
         val sessionId: String?, val step: Int, val totalSteps: Int, val lastActivity: Long,
-        val elapsed: Long, val awaySince: Long, val stepStart: Long, val anchor: Long
+        val elapsed: Long, val awaySince: Long, val stepStart: Long, val anchor: Long,
+        val quick: Boolean
     )
 
     private fun snapshot() = Snapshot(
         h.getActiveSessionId(), h.getCurrentStepIndex(), h.getTotalSteps(), h.getLastActivityTimestamp(),
-        h.getInSessionElapsedMillis(), h.getAwaySince(), h.getStepStart(), h.getInSessionAnchor()
+        h.getInSessionElapsedMillis(), h.getAwaySince(), h.getStepStart(), h.getInSessionAnchor(),
+        h.isQuickMode()
     )
 
     /** The install: old process gone, new process re-opens the same persisted file. */
@@ -63,11 +68,15 @@ class UpdateInstallRegressionTest {
         t = T0
     }
 
-    /** Session at step 2 of a 3-step routine, 7 minutes in. */
+    /**
+     * Session at step 2 of a 3-step routine, 7 minutes in. A Quick Routine, so that
+     * quick mode is not left at its default and its survival is really tested.
+     */
     private fun startSessionAtStep2() {
         val c = clock()
         h.setActiveSessionId("session-123")
         h.setTotalSteps(3) // as RoutineViewModel.startSession does (FR-1.1)
+        h.setQuickMode(true) // as RoutineViewModel.startSession does for a Quick start (FR-1.4)
         h.setLastActivityTimestamp(t)
         c.start()
         advance(3 * MIN); c.onStepAdvanced(); h.setCurrentStepIndex(1); h.setLastActivityTimestamp(t)
@@ -78,13 +87,14 @@ class UpdateInstallRegressionTest {
     // ─── AC1: every resume-cache field survives ─────────────────────────────
 
     @Test
-    fun `all eight resume-cache fields survive an install while the user is inside Noctra`() {
+    fun `all nine resume-cache fields survive an install while the user is inside Noctra`() {
         startSessionAtStep2()
         val before = snapshot()
         // sanity: nothing is left at its default, so the comparison below means something
         assertEquals("session-123", before.sessionId)
         assertEquals(2, before.step)
         assertEquals(3, before.totalSteps)
+        assertTrue(before.quick)
         assertTrue(before.lastActivity != 0L && before.elapsed != 0L && before.stepStart != 0L && before.anchor != 0L)
 
         installUpdateAndRelaunch()
@@ -94,7 +104,7 @@ class UpdateInstallRegressionTest {
     }
 
     @Test
-    fun `all eight fields survive an install while the user is away (installer UI on top)`() {
+    fun `all nine fields survive an install while the user is away (installer UI on top)`() {
         startSessionAtStep2()
         clock().onLeft() // installer UI covers Noctra → onStop → away-since written
         val before = snapshot()
@@ -271,7 +281,7 @@ class UpdateInstallRegressionTest {
         installUpdateAndRelaunch()
         h.clear()
         assertFalse(h.hasActiveSession())
-        assertEquals(Snapshot(null, 0, 0, 0, 0, 0, 0, 0), snapshot())
+        assertEquals(Snapshot(null, 0, 0, 0, 0, 0, 0, 0, false), snapshot())
     }
 
     private object FakePrefsAccess {

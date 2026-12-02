@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FR-1.4: Quick Routine confirmation sheet, shown from RoutineHomeFragment.
+     Lists every activity that will run, in order, at its shortest option, and the
+     total (activity time, rounded up). Start goes on to the normal start screen;
+     Cancel closes the sheet without starting anything. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@android:color/white"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="16dp"
+    android:paddingBottom="24dp">
+
+    <!-- Drag handle (purely visual) -->
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/bedtime_pill_background" />
+
+    <TextView
+        android:id="@+id/tv_quick_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:fontFamily="@font/poppinsbold"
+        android:text="Quick routine"
+        android:textColor="@color/noctra_purple_dark"
+        android:textSize="22sp" />
+
+    <TextView
+        android:id="@+id/tv_quick_subtitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="@color/noctra_label_grey"
+        android:textSize="14sp"
+        tools:text="3 activities ready to start" />
+
+    <!-- One item_quick_routine_row per activity, filled in code -->
+    <LinearLayout
+        android:id="@+id/ll_quick_rows"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:orientation="vertical" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Total duration"
+            android:textColor="@color/noctra_label_grey"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/tv_quick_total"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/poppinsbold"
+            android:textColor="@color/noctra_purple_dark"
+            android:textSize="20sp"
+            tools:text="15 min" />
+    </LinearLayout>
+
+    <!-- The total is activity time only; this says so (the countdowns are not counted). -->
+    <TextView
+        android:id="@+id/tv_quick_note"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="Plus a 15-second get-ready before each activity."
+        android:textColor="@color/noctra_label_grey"
+        android:textSize="12sp" />
+
+    <Button
+        android:id="@+id/btn_quick_start"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="20dp"
+        android:background="@drawable/bg_button_primary"
+        android:fontFamily="@font/poppinsbold"
+        android:stateListAnimator="@null"
+        android:text="Start"
+        android:textAllCaps="false"
+        android:textColor="@android:color/white"
+        android:textSize="16sp"
+        app:backgroundTint="@null" />
+
+    <Button
+        android:id="@+id/btn_quick_cancel"
+        style="@style/Widget.MaterialComponents.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="8dp"
+        android:letterSpacing="0"
+        android:text="Cancel"
+        android:textAllCaps="false"
+        android:textColor="@color/noctra_label_grey"
+        android:textSize="16sp" />
+</LinearLayout>

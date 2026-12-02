@@ -9,6 +9,7 @@ import com.noctra.app.data.repository.RewardLedgerRepository
 import com.noctra.app.data.repository.RoutineRepository
 import com.noctra.app.data.repository.RoutineSessionRepository
 import com.noctra.app.data.repository.UserProfileRepository
+import com.noctra.app.domain.routine.QuickRoutine
 import com.noctra.app.utils.NetworkObserver
 import com.noctra.app.utils.DebugSettings
 import com.noctra.app.data.utils.RoutinePersistenceHelper
@@ -193,9 +194,13 @@ class RoutineHomeViewModel(application: Application) : AndroidViewModel(applicat
                 // Resumable state.
                 if (RoutinePersistenceHelper.hasActiveSession()) {
                     val streak = rewardLedgerRepository.getRewardLedger(userId)?.currentStreak ?: 0
+                    // FR-1.4: a Quick session resumes as Quick, so show the durations
+                    // and total it will actually run, not the saved ones.
+                    val quick = RoutinePersistenceHelper.isQuickMode()
+                    val resumeSteps = QuickRoutine.stepsFor(activities, quick)
                     _state.value = RoutineHomeState.Resumable(
-                        activities = activities,
-                        totalDurationMinutes = totalDuration,
+                        activities = resumeSteps,
+                        totalDurationMinutes = if (quick) QuickRoutine.totalMinutes(resumeSteps) else totalDuration,
                         currentStreak = streak,
                         resumeStepIndex = RoutinePersistenceHelper.getCurrentStepIndex()
                     )
