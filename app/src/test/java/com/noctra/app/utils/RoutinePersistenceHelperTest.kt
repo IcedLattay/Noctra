@@ -109,4 +109,18 @@ class RoutinePersistenceHelperTest {
 
         assertEquals(0L, RoutinePersistenceHelper.getInSessionAnchor())
     }
+
+    // ─── FR-1.1: total_steps ─────────────────────────────────────────────
+
+    @Test
+    fun `clear removes total steps`() {
+        RoutinePersistenceHelper.setLastActivityTimestamp(111L)
+        RoutinePersistenceHelper.setTotalSteps(2)
+        assertEquals(2, RoutinePersistenceHelper.getTotalSteps())
+
+        RoutinePersistenceHelper.clear()
+
+        // 0 = not recorded, so offerResume falls back instead of reusing a stale count.
+        assertEquals(0, RoutinePersistenceHelper.getTotalSteps())
+    }
 }
