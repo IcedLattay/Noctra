@@ -12,12 +12,10 @@ import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.navigation.NavOptions
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.setupWithNavController
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.noctra.app.data.repository.UserProfileRepository
-import com.noctra.app.data.utils.RoutinePersistenceHelper
 import com.noctra.app.data.supabase.SupabaseClient
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.gotrue.handleDeeplinks
@@ -41,6 +39,7 @@ import com.noctra.app.update.UpdateInstaller
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentManager
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import com.noctra.app.workers.WindDownNotificationScheduler
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -134,9 +133,29 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
         checkOnboardingStatus(navController, bottomNav)
     }
 
+    override fun onStart() {
+        super.onStart()
+        routineViewModel.onAppReturned()
+    }
+
+    override fun onStop() {
+        // FR-2.1/2.3: a screen lock is not backgrounding — only stamp away-since when
+        // the screen is on and unlocked (user left Noctra via Home / another app).
+        // A rotation (configuration change) is neither. Called BEFORE super.onStop()
+        // so fragments' onStop already sees routineViewModel.isAway (activity audio).
+        if (!isChangingConfigurations) {
+            val pm = getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+            val km = getSystemService(android.content.Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+            routineViewModel.onAppBackgrounded(leftApp = pm.isInteractive && !km.isKeyguardLocked)
+        }
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
-        checkMorningAfterCleanup()
+        // FR-2.2: the old 8-hour morning cleanup is gone (Leader Decision 4). Every
+        // expiry — including an old-app cache with no FR-2.1/2.3 timer values — is
+        // decided by RoutineViewModel.onAppReturned (onStart) before this runs.
         checkResumableRoutine()
     }
 
@@ -205,10 +224,13 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
     private fun showResumeDialogIfNeeded(state: RoutineViewModel.RecoveryState.Resumable) {
         if (supportFragmentManager.findFragmentByTag(ResumeRoutineDialogFragment.TAG) != null) return
 
+        // FR-2.2: same dialog on both process paths. 5–60 min away offers Step 1
+        // plus the reason line; under 5 min (cold start only) the exact step.
         ResumeRoutineDialogFragment.newInstance(
             currentStepIndex = state.stepIndex,
             totalSteps = state.totalSteps,
-            awayMinutes = state.awayMinutes
+            awayMinutes = state.awayMinutes,
+            showReason = state.restartsFromStart
         ).show(supportFragmentManager, ResumeRoutineDialogFragment.TAG)
     }
 
@@ -230,35 +252,6 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
         val navHostFragment = supportFragmentManager
             .findFragmentById(R.id.nav_host) as NavHostFragment
         navHostFragment.navController.navigate(R.id.routineStartFragment)
-    }
-
-    // ─── Morning After Cleanup (task 9/10) ──────────────────────────────────
-
-    private fun checkMorningAfterCleanup() {
-        if (!RoutinePersistenceHelper.hasActiveSession()) return
-
-        val lastActivity = RoutinePersistenceHelper.getLastActivityTimestamp()
-        if (lastActivity == 0L) return
-
-        val gapMillis = System.currentTimeMillis() - lastActivity
-        val eightHoursMillis = 8L * 60 * 60 * 1000
-
-        if (gapMillis > eightHoursMillis) {
-            RoutinePersistenceHelper.clear()
-
-            try {
-                val navHostFragment = supportFragmentManager
-                    .findFragmentById(R.id.nav_host) as NavHostFragment
-                val navController = navHostFragment.navController
-
-                val navOptions = NavOptions.Builder()
-                    .setPopUpTo(navController.graph.id, true)
-                    .build()
-                navController.navigate(R.id.analyticsDashboardFragment, null, navOptions)
-            } catch (e: Exception) {
-                android.util.Log.w("MainActivity", "checkMorningAfterCleanup: navigation skipped (not in main_graph)", e)
-            }
-        }
     }
 
     private fun handleDeeplinks(intent: android.content.Intent?) {
@@ -437,25 +430,61 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
      * (morning popup, resume dialog, ...).
      */
     private fun scheduleUpdateCheck() {
-        lifecycleScope.launch {
-            delay(4_000) // let navigation + first frames settle
+        // FR-2.4: an update flow dismissed because a routine started is owed a re-run
+        // once the deferral clears (the download itself kept going in DownloadManager).
+        supportFragmentManager.setFragmentResultListener(
+            UpdateFlowDialogFragment.REQUEST_KEY_WITHHELD, this
+        ) { _, _ -> startUpdateCheck(initialDelayMs = 0) }
+        startUpdateCheck(initialDelayMs = 4_000) // let navigation + first frames settle
+    }
 
-            // If another dialog owns the screen, give it up to 30s to close.
-            var waited = 0L
-            while (waited < 30_000 && anyDialogShowing()) {
-                delay(3_000)
-                waited += 3_000
-            }
-            if (anyDialogShowing() || isFinishing || isDestroyed) return@launch
+    private var updateCheckJob: kotlinx.coroutines.Job? = null
 
-            when (val result = UpdateChecker.check()) {
-                is UpdateChecker.CheckResult.Available -> {
-                    if (!isFinishing && !isDestroyed) {
-                        UpdateFlowDialogFragment.launch(supportFragmentManager, result.info)
-                    }
+    /**
+     * FR-2.4: while a routine session is actively running (or the resume dialog is
+     * on screen — it wins) there is NO network request and NO dialog; the check waits
+     * for [RoutineViewModel.updatesWithheld] to clear, however long that takes, and
+     * re-verifies right before it asks and again before it shows anything. With no
+     * session active this behaves exactly as before.
+     */
+    private fun startUpdateCheck(initialDelayMs: Long) {
+        if (updateCheckJob?.isActive == true) return
+        updateCheckJob = lifecycleScope.launch {
+            delay(initialDelayMs)
+
+            while (true) {
+                if (isFinishing || isDestroyed) return@launch
+
+                // Deferral first (unbounded), then the existing "don't stack on another
+                // dialog" wait of up to 30s.
+                if (routineViewModel.updatesWithheld.value) {
+                    routineViewModel.updatesWithheld.first { !it }
+                    continue
                 }
-                // UpToDate and Failed are both silent by design.
-                else -> Unit
+                var waited = 0L
+                while (waited < 30_000 && anyDialogShowing()) {
+                    delay(3_000)
+                    waited += 3_000
+                }
+                if (routineViewModel.updatesWithheld.value) continue // became due mid-wait
+                if (anyDialogShowing() || isFinishing || isDestroyed) return@launch
+
+                val result = UpdateChecker.check()
+
+                // A routine may have started (or the resume dialog appeared) while the
+                // request was in flight — never show over it; go back to waiting.
+                if (routineViewModel.updatesWithheld.value) continue
+
+                when (result) {
+                    is UpdateChecker.CheckResult.Available -> {
+                        if (!isFinishing && !isDestroyed) {
+                            UpdateFlowDialogFragment.launch(supportFragmentManager, result.info)
+                        }
+                    }
+                    // UpToDate and Failed are both silent by design.
+                    else -> Unit
+                }
+                return@launch
             }
         }
     }
@@ -696,7 +725,8 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
     }
 
     override fun onPreviewResumeDialog() {
-        ResumeRoutineDialogFragment.newInstance(1, 3, 25L)
+        // 25 min away → FR-2.2's 5–60 variant: Step 1 plus the reason line.
+        ResumeRoutineDialogFragment.newInstance(0, 3, 25L, showReason = true)
             .show(supportFragmentManager, "ResumePreview")
     }
 

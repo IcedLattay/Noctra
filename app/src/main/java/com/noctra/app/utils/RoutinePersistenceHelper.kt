@@ -25,6 +25,18 @@ object RoutinePersistenceHelper {
     private const val KEY_ACTIVE_SESSION_ID = "active_session_id"
     private const val KEY_CURRENT_STEP_INDEX = "current_step_index"
     private const val KEY_LAST_ACTIVITY_TIMESTAMP = "last_activity_timestamp"
+    private const val KEY_TOTAL_STEPS = "total_steps"
+
+    // FR-2.1 — session timing state (so a kill/relaunch doesn't lose the clock)
+    private const val KEY_IN_SESSION_ELAPSED_MS = "in_session_elapsed_ms"
+    private const val KEY_AWAY_SINCE = "away_since"
+    private const val KEY_STEP_START = "step_start"
+
+    // FR-2.3 — fourth timing field. Without it the in-session clock (which keeps
+    // counting through a screen lock) would depend on in-memory state if the
+    // process were killed while locked — FR-2.1 AC: no outcome-deciding field
+    // may exist only in memory.
+    private const val KEY_IN_SESSION_ANCHOR = "in_session_anchor"
 
     private lateinit var prefs: SharedPreferences
 
@@ -53,6 +65,17 @@ object RoutinePersistenceHelper {
         return prefs.getInt(KEY_CURRENT_STEP_INDEX, 0)
     }
 
+    // ─── Total Steps (FR-1.1: routine length is 1..3, not fixed at 3) ─────
+
+    fun setTotalSteps(totalSteps: Int) {
+        prefs.edit().putInt(KEY_TOTAL_STEPS, totalSteps).apply()
+    }
+
+    /** 0 = not recorded (e.g. cache written before this field existed). */
+    fun getTotalSteps(): Int {
+        return prefs.getInt(KEY_TOTAL_STEPS, 0)
+    }
+
     // ─── Last Activity Timestamp ──────────────────────────────────────────
 
     fun setLastActivityTimestamp(timestampMillis: Long) {
@@ -63,6 +86,58 @@ object RoutinePersistenceHelper {
         // 0L default means "no timestamp recorded" — callers should treat
         // this as "no resumable session" rather than a real elapsed-time gap.
         return prefs.getLong(KEY_LAST_ACTIVITY_TIMESTAMP, 0L)
+    }
+
+    // ─── In-session Elapsed (FR-2.1a) ─────────────────────────────────────
+
+    /** Accumulated time the user has actively spent in the session (excludes time away). */
+    fun setInSessionElapsedMillis(elapsedMillis: Long) {
+        prefs.edit().putLong(KEY_IN_SESSION_ELAPSED_MS, elapsedMillis).apply()
+    }
+
+    fun getInSessionElapsedMillis(): Long {
+        return prefs.getLong(KEY_IN_SESSION_ELAPSED_MS, 0L)
+    }
+
+    // ─── Away-since (FR-2.1b) ─────────────────────────────────────────────
+
+    /** Wall-clock instant the user left Noctra. 0L means "not away". */
+    fun setAwaySince(timestampMillis: Long) {
+        prefs.edit().putLong(KEY_AWAY_SINCE, timestampMillis).apply()
+    }
+
+    fun getAwaySince(): Long {
+        return prefs.getLong(KEY_AWAY_SINCE, 0L)
+    }
+
+    fun clearAwaySince() {
+        prefs.edit().remove(KEY_AWAY_SINCE).apply()
+    }
+
+    // ─── Current Step Start (FR-2.1c) ─────────────────────────────────────
+
+    /** Wall-clock instant the current step began (written on advance and resume). 0L = unset. */
+    fun setStepStart(timestampMillis: Long) {
+        prefs.edit().putLong(KEY_STEP_START, timestampMillis).apply()
+    }
+
+    fun getStepStart(): Long {
+        return prefs.getLong(KEY_STEP_START, 0L)
+    }
+
+    // ─── In-session Anchor (FR-2.3) ───────────────────────────────────────
+
+    /**
+     * Wall-clock instant the in-session clock last started counting. Together with
+     * in-session elapsed it gives the elapsed at any moment while not away — including
+     * after the process is killed during a screen lock. 0L = unset.
+     */
+    fun setInSessionAnchor(timestampMillis: Long) {
+        prefs.edit().putLong(KEY_IN_SESSION_ANCHOR, timestampMillis).apply()
+    }
+
+    fun getInSessionAnchor(): Long {
+        return prefs.getLong(KEY_IN_SESSION_ANCHOR, 0L)
     }
 
     // ─── Convenience ──────────────────────────────────────────────────────
@@ -94,6 +169,11 @@ object RoutinePersistenceHelper {
             .remove(KEY_ACTIVE_SESSION_ID)
             .remove(KEY_CURRENT_STEP_INDEX)
             .remove(KEY_LAST_ACTIVITY_TIMESTAMP)
+            .remove(KEY_TOTAL_STEPS)
+            .remove(KEY_IN_SESSION_ELAPSED_MS)
+            .remove(KEY_AWAY_SINCE)
+            .remove(KEY_STEP_START)
+            .remove(KEY_IN_SESSION_ANCHOR)
             .apply()
     }
 }

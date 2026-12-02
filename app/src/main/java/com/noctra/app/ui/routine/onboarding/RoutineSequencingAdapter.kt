@@ -3,6 +3,7 @@ package com.noctra.app.ui.routine.onboarding
 import android.annotation.SuppressLint
 import android.view.LayoutInflater
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -10,6 +11,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.noctra.app.data.model.Activity
 import com.noctra.app.databinding.ItemSequencingRowBinding
+import com.noctra.app.domain.routine.ActivityDurationOptions
 import com.noctra.app.utils.ActivityIllustrations
 
 /**
@@ -22,7 +24,8 @@ import com.noctra.app.utils.ActivityIllustrations
  *     (manual + DiffUtil double-handling cancels the move out)
  */
 class RoutineSequencingAdapter(
-    private val onMove: (from: Int, to: Int) -> Unit
+    private val onMove: (from: Int, to: Int) -> Unit,
+    private val onDurationTap: (activity: Activity) -> Unit
 ) : ListAdapter<Activity, RoutineSequencingAdapter.ViewHolder>(DIFF) {
 
     inner class ViewHolder(val binding: ItemSequencingRowBinding) :
@@ -31,7 +34,22 @@ class RoutineSequencingAdapter(
         fun bind(activity: Activity, position: Int) {
             binding.tvStepNumber.text = "${position + 1}"
             binding.tvActivityLabel.text = activity.label
-            binding.tvActivityDuration.text = "${activity.defaultDurationMinutes} minutes"
+
+            // FR-1.2: the row shows the picked option and its minutes,
+            // e.g. "Slow-Paced Breathing · Standard (3 min)". Tapping the
+            // duration opens the picker — only for activities with options.
+            val durationText = ActivityDurationOptions.rowText(activity)
+            val pickable = ActivityDurationOptions.hasOptions(activity.label)
+            binding.tvActivityDuration.text = if (pickable) "$durationText  ▾" else durationText
+            binding.tvActivityDuration.isClickable = pickable
+            binding.tvActivityDuration.contentDescription =
+                if (pickable) "Duration: $durationText. Tap to change." else "Duration: $durationText"
+            binding.tvActivityDuration.setOnClickListener(
+                if (pickable) View.OnClickListener {
+                    if (adapterPosition != RecyclerView.NO_POSITION) onDurationTap(getItem(adapterPosition))
+                } else null
+            )
+            binding.root.contentDescription = "${activity.label} · $durationText"
 
             ActivityIllustrations.load(binding.ivActivityIllustration, activity.label)
 

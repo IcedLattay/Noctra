@@ -61,17 +61,14 @@ class RoutineRepository {
      * Returns the full Activity objects for a given list of RoutineActivityEntry items,
      * preserving the order field from the sequence.
      *
+     * FR-1.2: each step carries the duration stored on its entry; a step
+     * without one falls back to its library default (see Activity.durationSeconds).
+     *
      * Loads all activities then maps them — avoids N+1 queries.
      */
     suspend fun hydrateActivitySequence(
         entries: List<RoutineActivityEntry>
-    ): List<Activity> {
-        val allActivities = getActivityLibrary()
-        val activityMap = allActivities.associateBy { it.activityId }
-        return entries
-            .sortedBy { it.order }
-            .mapNotNull { entry -> activityMap[entry.activityId] }
-    }
+    ): List<Activity> = applyEntries(entries, getActivityLibrary())
 
     // ─── Routine Configuration ───────────────────────────────────────────────
 
@@ -96,13 +93,12 @@ class RoutineRepository {
      * a typed list of RoutineActivityEntry objects.
      *
      * activity_sequence JSONB format:
-     * [{"activity_id": "uuid", "order": 1}, ...]
+     * [{"activity_id": "uuid", "order": 1, "duration_seconds": 190}, ...]
+     * duration_seconds is optional (FR-1.2): routines saved before durations
+     * were selectable don't have it.
      */
-    fun parseActivitySequence(jsonArray: JsonArray): List<RoutineActivityEntry> {
-        return jsonArray.map { element ->
-            Json.decodeFromJsonElement<RoutineActivityEntry>(element)
-        }
-    }
+    fun parseActivitySequence(jsonArray: JsonArray): List<RoutineActivityEntry> =
+        parseEntries(jsonArray)
 
     /**
      * Saves a new routine configuration for the user.
@@ -117,7 +113,7 @@ class RoutineRepository {
      *
      * @param userId            The anonymous user UUID from UserSession.
      * @param activitySequence  Ordered list of activity entries (already sorted by .order).
-     * @param totalDurationMinutes  Sum of default_duration_minutes for selected activities.
+     * @param totalDurationMinutes  Sum of every step's duration, rounded up (RoutineDurations).
      * @return The newly created RoutineConfiguration row.
      */
     suspend fun saveRoutineConfiguration(
@@ -178,12 +174,43 @@ class RoutineRepository {
     /**
      * Serializes a List<RoutineActivityEntry> into the JSONB format expected
      * by the activity_sequence column:
-     *   [{"activity_id": "uuid", "order": 1}, ...]
+     *   [{"activity_id": "uuid", "order": 1, "duration_seconds": 190}, ...]
      *
      * Returns a JsonArray that PostgREST will store as native JSONB.
      */
-    private fun buildSequenceJson(entries: List<RoutineActivityEntry>): JsonArray {
-        val jsonString = Json.encodeToString(entries)
-        return Json.parseToJsonElement(jsonString).jsonArray
+    private fun buildSequenceJson(entries: List<RoutineActivityEntry>): JsonArray =
+        encodeEntries(entries)
+
+    // Pure helpers — no network, so they can be unit tested.
+    companion object {
+        // Ignores keys this build doesn't know, so a routine saved by a newer
+        // version never fails to load.
+        private val sequenceJson = Json { ignoreUnknownKeys = true }
+
+        internal fun parseEntries(jsonArray: JsonArray): List<RoutineActivityEntry> =
+            jsonArray.map { sequenceJson.decodeFromJsonElement<RoutineActivityEntry>(it) }
+
+        // A null duration is left out entirely (defaults are not encoded), so
+        // a step without a picked duration is stored exactly as before.
+        internal fun encodeEntries(entries: List<RoutineActivityEntry>): JsonArray =
+            Json.parseToJsonElement(sequenceJson.encodeToString(entries)).jsonArray
+
+        /**
+         * Turns stored entries into playable steps in their saved order. The
+         * stored duration wins; a missing one leaves the library default.
+         * Entries whose activity is no longer in the library are skipped.
+         */
+        internal fun applyEntries(
+            entries: List<RoutineActivityEntry>,
+            library: List<Activity>
+        ): List<Activity> {
+            val activityMap = library.associateBy { it.activityId }
+            return entries
+                .sortedBy { it.order }
+                .mapNotNull { entry ->
+                    activityMap[entry.activityId]
+                        ?.copy(selectedDurationSeconds = entry.durationSeconds)
+                }
+        }
     }
 }
