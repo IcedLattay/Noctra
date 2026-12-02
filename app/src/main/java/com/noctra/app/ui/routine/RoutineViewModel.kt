@@ -290,6 +290,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
             // will need to account for that case when it's built.
             RoutinePersistenceHelper.setActiveSessionId(activeSessionId)
             RoutinePersistenceHelper.setCurrentStepIndex(0)
+            RoutinePersistenceHelper.setTotalSteps(activities.size) // FR-1.1: real step count for offerResume
             RoutinePersistenceHelper.setLastActivityTimestamp(System.currentTimeMillis())
             // FR-2.1/2.3: fresh session — zero elapsed counting from now, not away,
             // step 0 starts now.
@@ -518,7 +519,9 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
         val awayMinutes = (gapMillis / 60000L).coerceAtLeast(1)
         _recoveryState.value = RecoveryState.Resumable(
             stepIndex = pendingResumeStepIndex,
-            totalSteps = 3, // LOCKED DECISION: routines are always exactly 3 activities
+            // FR-1.1: routines are 1..3 activities. Read the persisted count; a cache
+            // written before total_steps existed (value 0) came from a fixed-3 routine.
+            totalSteps = RoutinePersistenceHelper.getTotalSteps().takeIf { it > 0 } ?: 3,
             awayMinutes = awayMinutes
         )
     }

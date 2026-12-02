@@ -183,9 +183,10 @@ class RoutineSequencingFragment : Fragment() {
                 binding.tvRoutineStartHint.text =
                     "Your routine will start $total minutes\nbefore your target bedtime"
 
-                // Disable confirm if all activities removed
-                binding.btnConfirm.isEnabled = activities.size == 3
-                binding.btnConfirm.alpha = if (activities.size == 3) 1f else 0.5f
+                // FR-1.1: Confirm enabled for 1..3 activities (disabled if none left)
+                val confirmReady = ActivitySelectionRules.isValid(activities.size)
+                binding.btnConfirm.isEnabled = confirmReady
+                binding.btnConfirm.alpha = if (confirmReady) 1f else 0.5f
             }
         }
     }

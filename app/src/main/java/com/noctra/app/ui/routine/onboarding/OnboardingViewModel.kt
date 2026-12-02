@@ -7,8 +7,11 @@ import com.noctra.app.data.model.Activity
 import com.noctra.app.data.model.RoutineActivityEntry
 import com.noctra.app.data.repository.RoutineRepository
 import com.noctra.app.data.repository.UserProfileRepository
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
@@ -150,14 +153,19 @@ class OnboardingViewModel : ViewModel() {
         _targetBedtime.value = hhmm
     }
 
+    // FR-1.1: emitted when the user taps a 4th activity at the 3-activity cap,
+    // so the UI can show "max reached" instead of the tap doing nothing.
+    private val _maxReachedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val maxReachedEvents: SharedFlow<Unit> = _maxReachedEvents.asSharedFlow()
+
     fun toggleActivity(activity: Activity) {
-        val current = _selectedActivities.value.toMutableList()
-        if (current.any { it.activityId == activity.activityId }) {
-            current.removeAll { it.activityId == activity.activityId }
-        } else {
-            if (current.size < 3) current.add(activity)
-        }
-        _selectedActivities.value = current
+        val result = ActivitySelectionRules.toggle(
+            current = _selectedActivities.value,
+            item = activity,
+            idOf = { it.activityId }
+        )
+        _selectedActivities.value = result.selection
+        if (result.maxReached) _maxReachedEvents.tryEmit(Unit)
     }
 
     fun isActivitySelected(activity: Activity): Boolean =
