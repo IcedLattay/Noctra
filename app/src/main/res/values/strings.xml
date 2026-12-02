@@ -165,4 +165,9 @@
     <!-- Encouragement -->
     <string name="encouragement_sent">Encouragement sent!</string>
     <string name="encouragement_already_sent">You\'ve already sent encouragement today</string>
+
+    <!-- Onboarding summary daily habits card (FR-5.6) -->
+    <string name="summary_daily_habits_title">Daily habits</string>
+    <string name="summary_daily_habits_body">Every night · Wear your watch to bed · Keep it paired over Bluetooth · Open Gadgetbridge in the morning</string>
+    <string name="summary_daily_habits_note">We\'ll tell you if data\'s missing.</string>
 </resources>

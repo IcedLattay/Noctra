@@ -590,6 +590,51 @@
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
+        <!-- Daily habits card (FR-5.6) — static statement only, no reminder fires -->
+        <androidx.cardview.widget.CardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="32dp"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="0dp"
+            app:cardBackgroundColor="@color/noctra_purple_dark">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/summary_daily_habits_title"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:textColor="@android:color/white"
+                    android:fontFamily="@font/poppinsbold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/summary_daily_habits_body"
+                    android:textSize="14sp"
+                    android:textColor="@android:color/white"
+                    android:fontFamily="@font/poppinsregular" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/summary_daily_habits_note"
+                    android:textSize="13sp"
+                    android:textColor="@color/noctra_purple_faint"
+                    android:fontFamily="@font/poppinsregular" />
+
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
         <!-- Start Using Noctra button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_start_noctra"
