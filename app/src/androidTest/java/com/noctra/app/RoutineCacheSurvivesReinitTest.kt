@@ -42,6 +42,7 @@ class RoutineCacheSurvivesReinitTest {
         val h = RoutinePersistenceHelper
         h.setActiveSessionId("session-xyz")
         h.setCurrentStepIndex(2)
+        h.setTotalSteps(2) // FR-1.1: the resume dialog's N
         h.setLastActivityTimestamp(1_700_000_000_001L)
         h.setInSessionElapsedMillis(420_000L)
         h.setAwaySince(1_700_000_000_002L)
@@ -54,6 +55,7 @@ class RoutineCacheSurvivesReinitTest {
 
         assertEquals("session-xyz", h.getActiveSessionId())
         assertEquals(2, h.getCurrentStepIndex())
+        assertEquals(2, h.getTotalSteps())
         assertEquals(1_700_000_000_001L, h.getLastActivityTimestamp())
         assertEquals(420_000L, h.getInSessionElapsedMillis())
         assertEquals(1_700_000_000_002L, h.getAwaySince())

@@ -1,6 +1,7 @@
 package com.noctra.app.update
 
 import com.noctra.app.data.utils.RoutinePersistenceHelper
+import com.noctra.app.ui.routine.RoutineViewModel.EndReason
 import com.noctra.app.ui.routine.RoutineViewModel.ReturnRule
 import com.noctra.app.ui.routine.RoutineViewModel.ReturnRule.LegacyAction
 import com.noctra.app.ui.routine.RoutineViewModel.ReturnRule.Outcome
@@ -8,6 +9,7 @@ import com.noctra.app.ui.routine.SessionClock
 import com.noctra.app.utils.FakePrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -37,13 +39,14 @@ class UpdateInstallRegressionTest {
 
     private val h = RoutinePersistenceHelper
 
+    /** Every RoutinePersistenceHelper field (8: FR-2.1/2.3 timing + FR-1.1 total steps). */
     private data class Snapshot(
-        val sessionId: String?, val step: Int, val lastActivity: Long,
+        val sessionId: String?, val step: Int, val totalSteps: Int, val lastActivity: Long,
         val elapsed: Long, val awaySince: Long, val stepStart: Long, val anchor: Long
     )
 
     private fun snapshot() = Snapshot(
-        h.getActiveSessionId(), h.getCurrentStepIndex(), h.getLastActivityTimestamp(),
+        h.getActiveSessionId(), h.getCurrentStepIndex(), h.getTotalSteps(), h.getLastActivityTimestamp(),
         h.getInSessionElapsedMillis(), h.getAwaySince(), h.getStepStart(), h.getInSessionAnchor()
     )
 
@@ -60,10 +63,11 @@ class UpdateInstallRegressionTest {
         t = T0
     }
 
-    /** Session at step 2 of a routine, 7 minutes in; returns the live clock. */
+    /** Session at step 2 of a 3-step routine, 7 minutes in. */
     private fun startSessionAtStep2() {
         val c = clock()
         h.setActiveSessionId("session-123")
+        h.setTotalSteps(3) // as RoutineViewModel.startSession does (FR-1.1)
         h.setLastActivityTimestamp(t)
         c.start()
         advance(3 * MIN); c.onStepAdvanced(); h.setCurrentStepIndex(1); h.setLastActivityTimestamp(t)
@@ -74,12 +78,13 @@ class UpdateInstallRegressionTest {
     // ─── AC1: every resume-cache field survives ─────────────────────────────
 
     @Test
-    fun `all seven resume-cache fields survive an install while the user is inside Noctra`() {
+    fun `all eight resume-cache fields survive an install while the user is inside Noctra`() {
         startSessionAtStep2()
         val before = snapshot()
         // sanity: nothing is left at its default, so the comparison below means something
         assertEquals("session-123", before.sessionId)
         assertEquals(2, before.step)
+        assertEquals(3, before.totalSteps)
         assertTrue(before.lastActivity != 0L && before.elapsed != 0L && before.stepStart != 0L && before.anchor != 0L)
 
         installUpdateAndRelaunch()
@@ -89,7 +94,7 @@ class UpdateInstallRegressionTest {
     }
 
     @Test
-    fun `all seven fields survive an install while the user is away (installer UI on top)`() {
+    fun `all eight fields survive an install while the user is away (installer UI on top)`() {
         startSessionAtStep2()
         clock().onLeft() // installer UI covers Noctra → onStop → away-since written
         val before = snapshot()
@@ -153,9 +158,31 @@ class UpdateInstallRegressionTest {
     }
 
     @Test
+    fun `N after install is the saved total, not the offline fallback`() {
+        // Cold start: RoutineViewModel has no activities in memory, so routineStepCount()
+        // takes N from getTotalSteps() (> 0) before any network call. Without it, offerResume
+        // falls back to resumeStep + 1, which would show "Step 1 of 1" here.
+        val (outcome, resumeStep) = installedWhileAway(30 * MIN)
+        assertEquals(Outcome.RESTART_AT_STEP_1, outcome)
+        assertEquals(0, resumeStep)
+        assertEquals(3, h.getTotalSteps())
+        assertNotEquals(resumeStep + 1, h.getTotalSteps())
+    }
+
+    @Test
     fun `60 minutes or more after install the session is expired, not offered`() {
         assertEquals(null to -1, installedWhileAway(60 * MIN))
         assertEquals(null to -1, installedWhileAway(5 * 60 * MIN))
+    }
+
+    /** Mirrors RoutineViewModel.expiryReason(): the reason the routine-home banner shows. */
+    private fun bannerReason(): EndReason =
+        if (clock().awayElapsed() >= ReturnRule.SIXTY_MINUTES_MS) EndReason.AWAY else EndReason.SESSION_LIMIT
+
+    @Test
+    fun `60+ minutes away after install ends with the AWAY banner reason`() {
+        assertEquals(null to -1, installedWhileAway(75 * MIN))
+        assertEquals(EndReason.AWAY, bannerReason())
     }
 
     @Test
@@ -192,6 +219,7 @@ class UpdateInstallRegressionTest {
         advance(55 * MIN)
         installUpdateAndRelaunch()
         assertEquals(null, coldStartOutcome())
+        assertEquals(EndReason.SESSION_LIMIT, bannerReason()) // in-session cap, not away
     }
 
     // ─── AC3: nothing in the update path clears the cache ───────────────────
@@ -243,7 +271,7 @@ class UpdateInstallRegressionTest {
         installUpdateAndRelaunch()
         h.clear()
         assertFalse(h.hasActiveSession())
-        assertEquals(Snapshot(null, 0, 0, 0, 0, 0, 0), snapshot())
+        assertEquals(Snapshot(null, 0, 0, 0, 0, 0, 0, 0), snapshot())
     }
 
     private object FakePrefsAccess {
