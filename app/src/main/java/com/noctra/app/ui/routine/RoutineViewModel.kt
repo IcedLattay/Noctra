@@ -17,9 +17,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -589,6 +592,10 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
      */
     private fun offerResume(restartsFromStart: Boolean) {
         val awayMinutes = (clock.awayElapsed() / 60_000L).coerceAtLeast(1)
+        // FR-2.4: the resume dialog wins over update prompts. Raised synchronously so
+        // there is no gap between the session leaving InProgress and the dialog's
+        // arrival (the step count below can suspend on the network).
+        _resumeOfferInFlight.value = true
         viewModelScope.launch {
             val totalSteps = routineStepCount()
                 ?: (pendingResumeStepIndex + 1) // unknown (offline): never claim fewer steps than the resume step
@@ -599,8 +606,31 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
                 awayMinutes = awayMinutes,
                 restartsFromStart = restartsFromStart
             )
+            _resumeOfferInFlight.value = false
         }
     }
+
+    // ─── Update gate (FR-2.4) ─────────────────────────────────────────────────
+
+    private val _resumeOfferInFlight = MutableStateFlow(false)
+
+    /**
+     * FR-2.4: true while update checks, offers and install prompts must wait — a live
+     * session is InProgress (including Warm Shower with the user outside Noctra), or a
+     * resume dialog is being offered / on screen (it wins; the two never stack).
+     * False on completion, either 60-minute expiry, process death (fresh VM), and once
+     * the resume dialog is dismissed with "Not Now" — "Resume" makes it true again via
+     * InProgress. Definition lives in [com.noctra.app.update.UpdateGate].
+     */
+    val updatesWithheld: StateFlow<Boolean> = combine(
+        _sessionState, _recoveryState, _resumeOfferInFlight
+    ) { session, recovery, inFlight ->
+        com.noctra.app.update.UpdateGate.isWithheld(
+            sessionInProgress = session == SessionState.InProgress,
+            previewMode = previewMode,
+            resumeDialogPending = inFlight || recovery is RecoveryState.Resumable
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /**
      * N for the resume offer: the in-memory routine, else the count stored with the
