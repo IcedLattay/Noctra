@@ -22,6 +22,7 @@ import com.noctra.app.data.repository.AppLogRepository
 import com.noctra.app.data.repository.RoutineRepository
 import com.noctra.app.data.repository.UserProfileRepository
 import com.noctra.app.databinding.FragmentOnboardingSummaryBinding
+import com.noctra.app.domain.routine.ActivityDurationOptions
 import com.noctra.app.utils.UserSession
 import kotlinx.coroutines.launch
 
@@ -78,18 +79,18 @@ class OnboardingSummaryFragment : Fragment() {
         binding.tvBedtime.text = formatBedtime(bedtime)
         binding.tvDuration.text = "$totalDuration minutes"
 
-        // Activity rows
+        // Activity rows — FR-1.2: each step's picked duration, else the library default
         activities.getOrNull(0)?.let {
             binding.tvActivity1Name.text = it.label
-            binding.tvActivity1Duration.text = "${it.defaultDurationMinutes}m"
+            binding.tvActivity1Duration.text = "${ActivityDurationOptions.displayMinutes(it.durationSeconds)}m"
         }
         activities.getOrNull(1)?.let {
             binding.tvActivity2Name.text = it.label
-            binding.tvActivity2Duration.text = "${it.defaultDurationMinutes}m"
+            binding.tvActivity2Duration.text = "${ActivityDurationOptions.displayMinutes(it.durationSeconds)}m"
         }
         activities.getOrNull(2)?.let {
             binding.tvActivity3Name.text = it.label
-            binding.tvActivity3Duration.text = "${it.defaultDurationMinutes}m"
+            binding.tvActivity3Duration.text = "${ActivityDurationOptions.displayMinutes(it.durationSeconds)}m"
         }
     }
 

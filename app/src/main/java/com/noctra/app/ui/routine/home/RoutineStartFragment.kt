@@ -244,7 +244,8 @@ class RoutineStartFragment : Fragment() {
 
     private fun populateRoutineData() {
         val activities = routineViewModel.activities
-        val totalMinutes = activities.sumOf { it.defaultDurationMinutes }
+        // FR-1.2: same total as the saved routine — every step's seconds, rounded up.
+        val totalMinutes = com.noctra.app.domain.routine.RoutineDurations.totalMinutesOf(activities)
 
         tvSubtitle.text = "${activities.size} activities • $totalMinutes minutes total"
         stepAdapter.submitList(activities)

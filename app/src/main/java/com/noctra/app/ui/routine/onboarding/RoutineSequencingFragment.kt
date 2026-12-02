@@ -12,10 +12,15 @@ import androidx.navigation.navGraphViewModels
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.noctra.app.R
+import com.noctra.app.data.model.Activity
 import com.noctra.app.databinding.FragmentRoutineSequencingBinding
+import com.noctra.app.domain.routine.ActivityDurationOptions
 import com.noctra.app.ui.routine.home.ActivityInfoDialogFragment
+import com.noctra.app.utils.NotificationPreferences
 import com.noctra.app.utils.UserSession
+import com.noctra.app.workers.WindDownNotificationScheduler
 import kotlinx.coroutines.launch
 
 class RoutineSequencingFragment : Fragment() {
@@ -81,9 +86,33 @@ class RoutineSequencingFragment : Fragment() {
         viewModel.reorderActivities(from, to)
     }
 
+    /**
+     * FR-1.2: the duration picker. Lists only the activity's authored options
+     * (plus "Current (N min)" for an old default that isn't one of them) —
+     * there is no free-text or number input. The total updates through the
+     * orderedActivities flow.
+     */
+    private fun showDurationPicker(activity: Activity) {
+        val choices = ActivityDurationOptions.choicesFor(activity)
+        if (choices.isEmpty()) return
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(activity.label)
+            .setSingleChoiceItems(
+                choices.map { it.text }.toTypedArray(),
+                choices.indexOfFirst { it.selected }
+            ) { dialog, which ->
+                val choice = choices[which]
+                if (!choice.selected) viewModel.setDuration(activity.activityId, choice.seconds)
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun setupRecyclerView() {
         adapter = RoutineSequencingAdapter(
-            onMove = ::moveItem
+            onMove = ::moveItem,
+            onDurationTap = ::showDurationPicker
         )
 
         // ItemTouchHelper for drag-to-reorder. Long-press anywhere on a
@@ -210,6 +239,7 @@ class RoutineSequencingFragment : Fragment() {
                         binding.btnConfirm.text = "Saving..."
                     }
                     is OnboardingViewModel.SaveState.Saved -> {
+                        refreshWindDownAlarm(viewModel.getTotalDurationMinutes())
                         Toast.makeText(requireContext(), "Routine updated", Toast.LENGTH_SHORT).show()
                         viewModel.resetEditSession()
                         goBackToRoutineHome()
@@ -246,6 +276,24 @@ class RoutineSequencingFragment : Fragment() {
             }
         }
 
+    }
+
+    /**
+     * After an Edit Routine save, store the new total for the alarm and
+     * re-register the wind-down alarm, so it moves to (bedtime − new total).
+     * Without this the scheduler kept reading the old total from its cache.
+     * Runs on the activity's scope because this screen closes right after.
+     */
+    private fun refreshWindDownAlarm(totalMinutes: Int) {
+        val appContext = requireContext().applicationContext
+        NotificationPreferences.updateCachedSettings(appContext, durationMinutes = totalMinutes)
+        requireActivity().lifecycleScope.launch {
+            try {
+                WindDownNotificationScheduler.scheduleNext(appContext)
+            } catch (e: Exception) {
+                android.util.Log.e("RoutineSequencing", "Couldn't reschedule wind-down alarm", e)
+            }
+        }
     }
 
     /**

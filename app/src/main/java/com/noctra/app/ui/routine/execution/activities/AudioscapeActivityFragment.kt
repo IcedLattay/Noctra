@@ -225,7 +225,9 @@ class AudioscapeActivityFragment : Fragment() {
         if (binding.imgNatureScenery.visibility == View.VISIBLE) {
             startNatureSlideshow()
         }
-        val durationSeconds = (routineViewModel.currentActivity?.defaultDurationMinutes ?: 0) * 60
+        // FR-1.2: the picked option ("Full track" = the file's own length),
+        // else the library default.
+        val durationSeconds = routineViewModel.currentActivity?.durationSeconds ?: 0
         routineViewModel.startCurrentActivityTimer(durationSeconds)
     }
 
