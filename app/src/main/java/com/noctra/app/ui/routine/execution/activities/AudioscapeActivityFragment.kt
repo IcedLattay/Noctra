@@ -16,6 +16,7 @@ import androidx.navigation.fragment.findNavController
 import com.noctra.app.R
 import com.noctra.app.databinding.FragmentAudioscapeActivityBinding
 import com.noctra.app.ui.routine.RoutineViewModel
+import com.noctra.app.ui.routine.execution.CountdownPause
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -45,6 +46,8 @@ class AudioscapeActivityFragment : Fragment() {
 
     private var mediaPlayer: MediaPlayer? = null
     private var preCountdownTimer: CountDownTimer? = null
+    // FR-2.3: leaving Noctra pauses the pre-countdown; a screen lock does not.
+    private val preCountdownPause = CountdownPause()
 
     /** Preloaded downscaled scenery bitmaps; empty for non-Mindfulness. */
     private var natureSceneryBitmaps: List<android.graphics.Bitmap> = emptyList()
@@ -226,15 +229,19 @@ class AudioscapeActivityFragment : Fragment() {
         routineViewModel.startCurrentActivityTimer(durationSeconds)
     }
 
-    private fun startPreCountdown() {
-        preCountdownTimer = object : CountDownTimer((PRE_COUNTDOWN_SECONDS * 1000L) + 500L, 1000L) {
+    private fun startPreCountdown(totalMs: Long = (PRE_COUNTDOWN_SECONDS * 1000L) + 500L) {
+        preCountdownPause.onStarted(totalMs)
+        preCountdownTimer = object : CountDownTimer(totalMs, 1000L) {
             override fun onTick(millisUntilFinished: Long) {
+                preCountdownPause.onTick(millisUntilFinished)
                 val secs = (millisUntilFinished / 1000L).coerceAtMost(PRE_COUNTDOWN_SECONDS)
                 updatePreTimer(secs)
                 val colorRes = if (secs <= 5) R.color.timer_red else R.color.timer_green
                 binding.tvPreTimer.setTextColor(ContextCompat.getColor(requireContext(), colorRes))
             }
             override fun onFinish() {
+                preCountdownPause.onFinished()
+                preCountdownTimer = null
                 updatePreTimer(0)
                 showAudioPanel()
             }
@@ -321,15 +328,36 @@ class AudioscapeActivityFragment : Fragment() {
 
     override fun onPause() {
         super.onPause()
-        mediaPlayer?.let { if (it.isPlaying) it.pause() }
+        // Leader Decision 2: audio is NOT paused here — onPause also fires on a screen
+        // lock, and a lock keeps the activity (and its audio) running. Visuals only.
         _binding?.waveformView?.stop()
         stopNatureSlideshow()
     }
 
+    override fun onStop() {
+        super.onStop()
+        // Leader Decision 2: leaving Noctra (Home / another app) pauses activity audio,
+        // like the activity timer. MainActivity sets isAway before fragments stop.
+        // onResume restarts it on return.
+        if (routineViewModel.isAway.value) {
+            mediaPlayer?.let { if (it.isPlaying) it.pause() }
+        }
+        // FR-2.3: the pre-countdown is paused the same way, so it cannot finish
+        // while the user is away and start the audio and activity timer behind them.
+        if (preCountdownPause.shouldPauseOnStop(routineViewModel.isAway.value)) {
+            preCountdownTimer?.cancel()
+            preCountdownTimer = null
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        preCountdownPause.takeResume(routineViewModel.isSessionLive)?.let { startPreCountdown(it) }
+        // Don't restart audio for a session that expired while the user was away.
+        val sessionLive = routineViewModel.previewMode ||
+            routineViewModel.sessionState.value == RoutineViewModel.SessionState.InProgress
         if (binding.audioPanel.visibility == View.VISIBLE) {
-            mediaPlayer?.let { if (!it.isPlaying) it.start() }
+            if (sessionLive) mediaPlayer?.let { if (!it.isPlaying) it.start() }
             if (binding.waveformView.visibility == View.VISIBLE) {
                 binding.waveformView.start()
             }
