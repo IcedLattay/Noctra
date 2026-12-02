@@ -15,7 +15,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.noctra.app.R
 import com.noctra.app.databinding.FragmentGenericTimerActivityBinding
+import com.noctra.app.domain.routine.ActivityDurationOptions
 import com.noctra.app.ui.routine.RoutineViewModel
+import com.noctra.app.ui.routine.execution.CountdownPause
 import com.noctra.app.ui.routine.execution.navigateToRoutineHome
 import com.noctra.app.ui.routine.execution.shouldLeaveRoutineScreens
 import kotlinx.coroutines.Job
@@ -73,6 +75,8 @@ class GenericTimerActivityFragment : Fragment() {
     private val routineViewModel: RoutineViewModel by activityViewModels()
 
     private var preCountdownTimer: CountDownTimer? = null
+    // FR-2.3: leaving Noctra pauses the pre-countdown; a screen lock does not.
+    private val preCountdownPause = CountdownPause()
     private var frameLoopJob: Job? = null
     private var steps: List<StepperStepConfig> = emptyList()
     private var restLabel: String = "Rest."
@@ -91,79 +95,8 @@ class GenericTimerActivityFragment : Fragment() {
         private const val PRE_COUNTDOWN_SECONDS = 15L
         private const val DEFAULT_FRAME_MILLIS = 1000L
 
-        // Drawable names without the .png extension.
-        // StepperStepConfig(id, name, instruction, images,
-        //                   instructionSecs, prepSecs, executionSecs, restSecs,
-        //                   frameDurationsMs (instruction visual), executionCues)
-        private val STEPS_BY_LABEL: Map<String, Pair<String, List<StepperStepConfig>>> = mapOf(
-
-            // PMR — all static images.
-            // Instructions 5s -> Execution 5s -> Releasing tension 10s. No prep.
-            "Progressive Muscle Relaxation" to ("Release." to listOf(
-                StepperStepConfig("hands", "Hands", "Make a fist with your hands as tight as possible for 5 seconds.", listOf("hands"), 5, 0, 5, 10),
-                StepperStepConfig("arms", "Arms", "Flex your biceps of your arms as tight as you can for 5 seconds.", listOf("arm1"), 5, 0, 5, 10),
-                StepperStepConfig("feet", "Feet", "Curl up your feet’s toes as tight as possible for 5 seconds.", listOf("toes"), 5, 0, 5, 10),
-                StepperStepConfig("eyebrows", "Eyebrows", "Raise your brows for 5 seconds.", listOf("eyebrow"), 5, 0, 5, 10),
-                StepperStepConfig("eyes", "Eyes", "Squeeze your eyes and make a tight smile for 5 seconds.", listOf("eye"), 5, 0, 5, 10)
-            )),
-
-            // Bedtime Stretching.
-            // Instructions (per exercise) -> Preparation 3s -> Execution 60s -> Break 15s.
-            "Bedtime Stretching" to ("Rest." to listOf(
-
-                // Loop: left hold 2s -> left transition 0.2s -> right transition 0.2s
-                //       -> right hold 2s -> right transition 0.2s -> left transition 0.2s
-                // One loop = 4.8s, repeats through the 15s instruction screen.
-                StepperStepConfig(
-                    "neck_rolls", "Neck Rolls",
-                    "Move your head in a slow, continuous half-circle by dropping your chin to your chest and rolling it smoothly from one shoulder to the other.",
-                    listOf("neckrolllefthold", "neckrolllefttransition", "neckrollrighttransition",
-                        "neckrollrighthold", "neckrollrighttransition", "neckrolllefttransition"),
-                    15, 3, 60, 15,
-                    listOf(2000L, 200L, 200L, 2000L, 200L, 200L)
-                ),
-
-                // Loop: up -> back -> down, 0.5s each (1.5s per roll).
-                StepperStepConfig(
-                    "shoulder_rolls", "Shoulder Rolls",
-                    "Move your shoulders in a slow, continuous circle by lifting them up toward your ears, rolling them backward, and dropping them down in a smooth motion.",
-                    listOf("shoulderollup", "shoulderollback", "shoulderolldown"),
-                    15, 3, 60, 15,
-                    listOf(500L, 500L, 500L)
-                ),
-
-                // Static.
-                StepperStepConfig(
-                    "overhead_arm_reach", "Overhead Arm Reach",
-                    "Interlock your fingers with your palms facing up, then push your hands straight toward the ceiling while reaching as high as you can.",
-                    listOf("overheadarmreach"),
-                    15, 3, 60, 15
-                ),
-
-                // FLAG: the R13 spec has NO instruction text for this exercise.
-                // Keeping the previous text as a placeholder until the team
-                // provides the official one.
-                // Instruction visual: left 2s -> hold 1s -> right 2s (= 5s instruction).
-                // Execution text:    Hold Left 25s -> Rest 10s -> Hold Right 25s (= 60s).
-                StepperStepConfig(
-                    "side_neck_stretch", "Side Neck Stretch",
-                    "Gently tilt your head to one side, bringing your ear toward your shoulder, and hold before slowly returning to center and repeating on the other side.",
-                    listOf("sideneckstretchleft", "sideneckstretchhold", "sideneckstretchright"),
-                    5, 3, 60, 15,
-                    listOf(2_000L, 1_000L, 2_000L),
-                    listOf(25 to "Hold Left", 10 to "Rest", 25 to "Hold Right")
-                ),
-
-                // Instruction visual: left 7s -> right 8s (= 15s instruction).
-                StepperStepConfig(
-                    "seated_side_stretch", "Seated Side Stretch",
-                    "Sit down, reach one arm straight up, and lean your upper body to the opposite side until you feel a stretch along your ribs",
-                    listOf("seatedsidestretchleft", "seatedsidestretchright"),
-                    15, 3, 60, 15,
-                    listOf(7_000L, 8_000L)
-                )
-            ))
-        )
+        // The PMR and Stretching exercise lists live in StepperContent, shared
+        // with the duration options so the picked minutes match what runs.
     }
 
     private fun effectiveInstructionSeconds(step: StepperStepConfig): Int =
@@ -190,9 +123,12 @@ class GenericTimerActivityFragment : Fragment() {
 
         val activity = routineViewModel.currentActivity
         val label = activity?.label ?: ""
-        val (rest, stepList) = STEPS_BY_LABEL[label] ?: ("Rest." to emptyList())
-        restLabel = rest
-        steps = stepList
+        // FR-1.2: run as many exercises as the picked option says (PMR loops
+        // back through its 5 groups; Stretching takes the first N, each done
+        // fully). No pick = the full list once, as before.
+        val count = activity?.let { ActivityDurationOptions.countFor(it) }
+        restLabel = StepperContent.restLabelFor(label)
+        steps = StepperContent.stepsFor(label, count)
 
         binding.tvPreTitle.text = label
         binding.tvPreInstruction.text = activity?.instruction ?: ""
@@ -294,9 +230,11 @@ class GenericTimerActivityFragment : Fragment() {
         routineViewModel.startCurrentActivityTimer(totalSeconds)
     }
 
-    private fun startPreCountdown() {
-        preCountdownTimer = object : CountDownTimer((PRE_COUNTDOWN_SECONDS * 1000L) + 500L, 1000L) {
+    private fun startPreCountdown(totalMs: Long = (PRE_COUNTDOWN_SECONDS * 1000L) + 500L) {
+        preCountdownPause.onStarted(totalMs)
+        preCountdownTimer = object : CountDownTimer(totalMs, 1000L) {
             override fun onTick(millisUntilFinished: Long) {
+                preCountdownPause.onTick(millisUntilFinished)
                 if (_binding == null) return
                 val secs = (millisUntilFinished / 1000L).coerceAtMost(PRE_COUNTDOWN_SECONDS)
                 updatePreTimer(secs)
@@ -304,6 +242,8 @@ class GenericTimerActivityFragment : Fragment() {
                 binding.tvPreTimer.setTextColor(ContextCompat.getColor(requireContext(), colorRes))
             }
             override fun onFinish() {
+                preCountdownPause.onFinished()
+                preCountdownTimer = null
                 if (_binding == null) return
                 updatePreTimer(0)
                 showStepPanel()
@@ -481,6 +421,21 @@ class GenericTimerActivityFragment : Fragment() {
             dot.background = drawable
             container.addView(dot)
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // FR-2.3: leaving Noctra pauses the pre-countdown (MainActivity sets isAway
+        // before fragments stop), so it cannot start the activity timer while away.
+        if (preCountdownPause.shouldPauseOnStop(routineViewModel.isAway.value)) {
+            preCountdownTimer?.cancel()
+            preCountdownTimer = null
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        preCountdownPause.takeResume(routineViewModel.isSessionLive)?.let { startPreCountdown(it) }
     }
 
     override fun onDestroyView() {

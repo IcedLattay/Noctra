@@ -292,7 +292,8 @@ class RoutineHomeFragment : Fragment() {
             card.findViewById<TextView>(R.id.tv_step_number).text = "${index + 1}"
             card.findViewById<TextView>(R.id.tv_activity_label).text = activity.label
             card.findViewById<TextView>(R.id.tv_activity_duration).text =
-                "${activity.defaultDurationMinutes} min"
+                // FR-1.2: the step's picked duration, else the library default.
+                "${com.noctra.app.domain.routine.ActivityDurationOptions.displayMinutes(activity.durationSeconds)} min"
             val desc = card.findViewById<TextView>(R.id.tv_activity_description)
             if (activity.description.isNotBlank()) {
                 desc.text = activity.description

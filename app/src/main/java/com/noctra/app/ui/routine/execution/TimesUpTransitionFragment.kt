@@ -56,6 +56,8 @@ class TimesUpTransitionFragment : Fragment() {
 
     private var chimePlayer: MediaPlayer? = null
     private var countdownJob: Job? = null
+    // FR-2.3: leaving Noctra pauses the countdown; a screen lock does not.
+    private val countdownPause = CountdownPause()
 
     companion object {
         private const val COUNTDOWN_SECONDS = 5
@@ -149,7 +151,8 @@ class TimesUpTransitionFragment : Fragment() {
         if (next != null) {
             cardNextUp.visibility = View.VISIBLE
             tvNextName.text = next.label
-            tvNextDuration.text = "${next.defaultDurationMinutes} minutes"
+            // FR-1.2: the next step's picked duration, else the library default.
+            tvNextDuration.text = "${com.noctra.app.domain.routine.ActivityDurationOptions.displayMinutes(next.durationSeconds)} minutes"
             ActivityIllustrations.load(ivNextIllustration, next.label)
         } else {
             cardNextUp.visibility = View.GONE
@@ -183,18 +186,39 @@ class TimesUpTransitionFragment : Fragment() {
         navigateToRoutineHome()
     }
 
-    private fun startCountdown() {
+    private fun startCountdown(fromSeconds: Int = COUNTDOWN_SECONDS) {
         countdownJob?.cancel()
+        countdownPause.onStarted(fromSeconds * 1000L)
         countdownJob = viewLifecycleOwner.lifecycleScope.launch {
-            for (i in COUNTDOWN_SECONDS downTo 1) {
+            for (i in fromSeconds downTo 1) {
+                countdownPause.onTick(i * 1000L)
                 tvCountdown.text = i.toString()
                 // Ring drains as the countdown runs (100% -> 0%).
                 progressCountdown.setProgressCompat(i * 100 / COUNTDOWN_SECONDS, true)
                 delay(1000)
             }
+            countdownPause.onFinished()
             tvCountdown.text = "0"
             progressCountdown.setProgressCompat(0, true)
             routineViewModel.onTransitionComplete()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // FR-2.3: lifecycleScope keeps running while stopped, so without this the
+        // countdown would finish while the user is away and fire onTransitionComplete
+        // with no screen listening for the GoToActivity it emits.
+        if (countdownPause.shouldPauseOnStop(routineViewModel.isAway.value)) {
+            countdownJob?.cancel()
+            countdownJob = null
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        countdownPause.takeResume(routineViewModel.isSessionLive)?.let { ms ->
+            startCountdown((ms / 1000L).toInt().coerceAtLeast(1))
         }
     }
 

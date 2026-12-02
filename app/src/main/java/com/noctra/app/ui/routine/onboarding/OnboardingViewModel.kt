@@ -7,8 +7,12 @@ import com.noctra.app.data.model.Activity
 import com.noctra.app.data.model.RoutineActivityEntry
 import com.noctra.app.data.repository.RoutineRepository
 import com.noctra.app.data.repository.UserProfileRepository
+import com.noctra.app.domain.routine.RoutineDurations
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
@@ -150,21 +154,43 @@ class OnboardingViewModel : ViewModel() {
         _targetBedtime.value = hhmm
     }
 
+    // FR-1.1: emitted when the user taps a 4th activity at the 3-activity cap,
+    // so the UI can show "max reached" instead of the tap doing nothing.
+    private val _maxReachedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val maxReachedEvents: SharedFlow<Unit> = _maxReachedEvents.asSharedFlow()
+
     fun toggleActivity(activity: Activity) {
-        val current = _selectedActivities.value.toMutableList()
-        if (current.any { it.activityId == activity.activityId }) {
-            current.removeAll { it.activityId == activity.activityId }
-        } else {
-            if (current.size < 3) current.add(activity)
-        }
-        _selectedActivities.value = current
+        val result = ActivitySelectionRules.toggle(
+            current = _selectedActivities.value,
+            item = activity,
+            idOf = { it.activityId }
+        )
+        _selectedActivities.value = result.selection
+        if (result.maxReached) _maxReachedEvents.tryEmit(Unit)
     }
 
     fun isActivitySelected(activity: Activity): Boolean =
         _selectedActivities.value.any { it.activityId == activity.activityId }
 
     fun confirmSelectionAndProceed() {
-        _orderedActivities.value = _selectedActivities.value.toList()
+        // FR-1.2: keep any duration already picked on the sequencing screen
+        // when the user goes back to the library and continues again.
+        val picked = _orderedActivities.value.associate { it.activityId to it.selectedDurationSeconds }
+        _orderedActivities.value = _selectedActivities.value.map { activity ->
+            activity.copy(selectedDurationSeconds = picked[activity.activityId] ?: activity.selectedDurationSeconds)
+        }
+    }
+
+    /**
+     * FR-1.2: sets one step's duration. [seconds] must be one of the activity's
+     * authored options (ActivityDurationOptions), or null to keep the library
+     * default ("Current"), which saves no duration key for that step.
+     */
+    fun setDuration(activityId: String, seconds: Int?) {
+        _orderedActivities.value = _orderedActivities.value.map { activity ->
+            if (activity.activityId == activityId) activity.copy(selectedDurationSeconds = seconds)
+            else activity
+        }
     }
 
     fun reorderActivities(from: Int, to: Int) {
@@ -184,9 +210,14 @@ class OnboardingViewModel : ViewModel() {
             .filter { it.activityId != removed.activityId }
     }
 
+    // FR-1.2: a step carries duration_seconds only when the user picked one.
     fun getActivitySequence(): List<RoutineActivityEntry> =
         _orderedActivities.value.mapIndexed { index, activity ->
-            RoutineActivityEntry(activityId = activity.activityId, order = index + 1)
+            RoutineActivityEntry(
+                activityId = activity.activityId,
+                order = index + 1,
+                durationSeconds = activity.selectedDurationSeconds
+            )
         }
 
     fun loadExistingRoutine(activities: List<Activity>, bedtime: String) {
@@ -215,8 +246,9 @@ class OnboardingViewModel : ViewModel() {
         }
     }
 
+    // FR-1.2: sum of every step's seconds, rounded up to whole minutes.
     fun getTotalDurationMinutes(): Int =
-        _orderedActivities.value.sumOf { it.defaultDurationMinutes }
+        RoutineDurations.totalMinutesOf(_orderedActivities.value)
 
     fun getEstimatedStartTime(): String {
         val parts = _targetBedtime.value.split(":")

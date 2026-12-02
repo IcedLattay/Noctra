@@ -102,6 +102,10 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
                     val activities = routineRepository.hydrateActivitySequence(entries)
                     val streak = rewardLedgerRepository.getRewardLedger(userId)?.currentStreak ?: 0
 
+                    // FR-2.3: a cold-start resume (confirmResume) may have started the session
+                    // while this fetch was in flight — never knock a running session back to Ready.
+                    if (_sessionState.value == SessionState.InProgress) return@launch
+
                     // Validate window before completing setup
                     val inWindow = com.noctra.app.utils.RoutineWindowProvider.isTimeInWindow(
                         now = LocalTime.now(),
@@ -228,7 +232,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
     val isAway: StateFlow<Boolean> = _isAway.asStateFlow()
 
     /**
-     * Leader Decision 3: the user left Noctra while the Warm Shower timer was running,
+     * Warm Shower exception (FR-2.2): the user left Noctra while the Warm Shower timer was running,
      * so they are not away yet. When that timer ends they become away (normal rules).
      * Process death is covered by the persisted future away-since (SessionClock).
      */
@@ -243,6 +247,13 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
     fun clearEndedNotice() {
         _endedNotice.value = null
     }
+
+    /** FR-2.3: a main-timer start requested while away; onAppReturned starts it. */
+    private val deferredTimerStart = DeferredTimerStart()
+
+    /** True while a session is running (or a debug preview is on screen). */
+    val isSessionLive: Boolean
+        get() = previewMode || _sessionState.value == SessionState.InProgress
 
     // ─── Navigation Events ────────────────────────────────────────────────────
 
@@ -308,6 +319,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
         pendingCarriedActivityMs = 0L
         _endedNotice.value = null
         _recoveryState.value = RecoveryState.None
+        deferredTimerStart.clear()
     }
 
     fun startSession() {
@@ -358,6 +370,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
             // will need to account for that case when it's built.
             RoutinePersistenceHelper.setActiveSessionId(activeSessionId)
             RoutinePersistenceHelper.setCurrentStepIndex(0)
+            RoutinePersistenceHelper.setTotalSteps(activities.size) // FR-1.1: real step count for offerResume
             RoutinePersistenceHelper.setLastActivityTimestamp(System.currentTimeMillis())
             // FR-2.1/2.3: fresh session — zero elapsed counting from now, not away,
             // step 0 starts now.
@@ -367,6 +380,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
             _endedNotice.value = null // a new routine replaces the "why it ended" banner
             activityDurationSeconds = 0
             pendingCarriedActivityMs = 0L
+            deferredTimerStart.clear()
             _sessionSecondsRemaining.value = clock.sessionRemainingSeconds()
 
             // Pre-populate display so the first activity shows the right time before it starts ticking
@@ -406,6 +420,10 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
             }
             return
         }
+
+        // FR-2.3: never start the main timer while the user is away — that would stamp
+        // step-start after away-since and tick behind them. onAppReturned starts it.
+        if (deferredTimerStart.deferIfAway(_isAway.value, durationSeconds)) return
 
         // FR-2.3: re-stamp step-start now that the main timer actually starts (after
         // the transition and the 15s pre-countdown). After a cold-start resume, the
@@ -505,6 +523,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
         leftDuringWarmShower = false
         activityDurationSeconds = 0
         pendingCarriedActivityMs = 0L
+        deferredTimerStart.clear()
     }
 
     // ─── Resume Logic (Recovery) ────────────────────────────────────────────
@@ -583,8 +602,14 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * N for the resume offer: the in-memory routine, else the count stored with the
+     * session (FR-1.1; 0 means a cache written before it was stored), else the active
+     * routine's sequence.
+     */
     private suspend fun routineStepCount(): Int? {
         if (activities.isNotEmpty() && !previewMode) return activities.size
+        RoutinePersistenceHelper.getTotalSteps().takeIf { it > 0 }?.let { return it }
         return try {
             val userId = userId ?: return null
             val routine = routineRepository.getActiveRoutine(userId) ?: return null
@@ -674,6 +699,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
                 _isAway.value = false
                 leftDuringWarmShower = false
                 _endedNotice.value = null
+                deferredTimerStart.clear()
 
                 startSessionTimer()
                 _navigationEvent.emit(NavigationEvent.GoToActivity(_currentStepIndex.value))
@@ -750,7 +776,10 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
                     clock.onReturned()
                     _isAway.value = false
                     startSessionTimer()
-                    if (activityDurationSeconds > 0) runActivityTicker()
+                    // A main timer asked to start while away starts now, from the return.
+                    val deferred = deferredTimerStart.take()
+                    if (deferred != null) startCurrentActivityTimer(deferred)
+                    else if (activityDurationSeconds > 0) runActivityTicker()
                 }
                 ReturnRule.Outcome.RESTART_AT_STEP_1 -> suspendForResumeDialog()
                 ReturnRule.Outcome.EXPIRED -> onSafetyNetExpired(EndReason.AWAY)
@@ -779,6 +808,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
         _isAway.value = true
         activityDurationSeconds = 0
         pendingCarriedActivityMs = 0L
+        deferredTimerStart.clear() // a start waiting from before the suspend must not survive it
         pendingResumeStepIndex = 0
         offerResume(restartsFromStart = true)
     }
@@ -955,6 +985,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
         pendingCarriedActivityMs = 0L
         _recoveryState.value = RecoveryState.None
         _endedNotice.value = reason
+        deferredTimerStart.clear()
         viewModelScope.launch {
             _navigationEvent.emit(NavigationEvent.GoToHome)
         }
