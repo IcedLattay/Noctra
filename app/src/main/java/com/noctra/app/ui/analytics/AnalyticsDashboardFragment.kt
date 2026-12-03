@@ -44,6 +44,7 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
         val statRestlessness = view.findViewById<TextView>(R.id.stat_restlessness)
         val muted = ContextCompat.getColor(requireContext(), R.color.analytics_muted)
         val score = ContextCompat.getColor(requireContext(), R.color.analytics_score)
+        val accent = score
         val black = ContextCompat.getColor(requireContext(), R.color.black)
         val loadingSpinner = view.findViewById<View>(R.id.loadingSpinner)
 
@@ -103,8 +104,36 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
         syncButton.textSize = 13f
         syncCard.addView(syncButton)
 
+        // Troubleshooting guide link (only shown for NoData state)
+        val troubleshootingLink = android.widget.TextView(requireContext())
+        troubleshootingLink.text = "Still nothing? Troubleshooting guide."
+        troubleshootingLink.textSize = 12f
+        troubleshootingLink.setTextColor(accent)
+        troubleshootingLink.layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        troubleshootingLink.setPadding(0, 4, 0, 0)
+        troubleshootingLink.visibility = View.GONE
+        syncCard.addView(troubleshootingLink)
+
         // Add the card once into the content container
         contentContainer?.addView(syncCard, 0)
+
+        // Button click listeners (set once)
+        syncButton.setOnClickListener {
+            when (syncButton.text) {
+                "Sync" -> viewModel.refresh()
+                "Retry" -> viewModel.refresh()
+                "Syncing..." -> Unit // disabled during sync
+                else -> Unit
+            }
+        }
+
+        syncButton.setOnLongClickListener { false }
+
+        // Open Health Connect settings button listener
+        // (re-set on each PermissionDenied emission inside the collector)
 
 
         // Detail block navigation — ±1 day per tap (§3 small steps)
@@ -258,73 +287,105 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
 
                 // ─── FR-3.1: sync-state card with remedy on Last Night panel ─────
                 val syncResult = state.syncResult
-                val accent = ContextCompat.getColor(requireContext(), R.color.analytics_score)
+                val isSyncing = state.isLoading // sync in progress
                 val muted = ContextCompat.getColor(requireContext(), R.color.analytics_muted)
 
                 when (syncResult) {
                     is SleepSyncManager.SyncResult.Synced -> {
                         syncCard.visibility = View.VISIBLE
-                        syncMessage.text = "Synced at ${syncResult.record.sessionDate}"
+                        syncMessage.text = "Last synced: Today, ${syncResult.record.sessionDate}"
                         syncMessage.setTextColor(accent)
-                        syncButton.text = "Sync"
+                        if (isSyncing) {
+                            syncButton.text = "Syncing..."
+                            syncButton.isEnabled = false
+                        } else {
+                            syncButton.text = "Sync"
+                            syncButton.isEnabled = true
+                        }
                         syncButton.visibility = View.VISIBLE
                         syncButton.setOnClickListener {
                             viewModel.refresh()
                         }
+                        troubleshootingLink.visibility = View.GONE
                     }
                     SleepSyncManager.SyncResult.NoData -> {
                         syncCard.visibility = View.VISIBLE
-                        syncMessage.text = "No sleep data found for last night. Sleep score and XP aren't available yet. Open Gadgetbridge to sync."
+                        syncMessage.text = "No sleep data found for last night. Sleep score and XP aren't available yet. Open your companion app to sync."
                         syncMessage.setTextColor(muted)
-                        syncButton.text = "Sync"
+                        if (isSyncing) {
+                            syncButton.text = "Syncing..."
+                            syncButton.isEnabled = false
+                        } else {
+                            syncButton.text = "Sync"
+                            syncButton.isEnabled = true
+                        }
                         syncButton.visibility = View.VISIBLE
                         syncButton.setOnClickListener {
                             viewModel.refresh()
                         }
+                        troubleshootingLink.visibility = View.VISIBLE
                     }
                     SleepSyncManager.SyncResult.PermissionDenied -> {
                         syncCard.visibility = View.VISIBLE
-                        syncMessage.text = "Open Health Connect settings to grant sleep access."
+                        syncMessage.text = "No sleep data found for last night. Sleep score and XP aren't available yet. Noctra needs Health Connect permission to read them."
                         syncMessage.setTextColor(muted)
                         syncButton.text = "Open Health Connect Settings"
                         syncButton.visibility = View.VISIBLE
+                        syncButton.isEnabled = true
                         syncButton.setOnClickListener {
                             val intent = android.content.Intent(androidx.health.connect.client.HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
                             startActivity(intent)
                         }
+                        troubleshootingLink.visibility = View.GONE
                     }
                     SleepSyncManager.SyncResult.HealthConnectUnavailable -> {
                         syncCard.visibility = View.VISIBLE
-                        syncMessage.text = "Install Health Connect to enable sleep tracking."
+                        syncMessage.text = "No sleep data found for last night. Sleep score and XP aren't available yet. Health Connect isn't installed on this device."
                         syncMessage.setTextColor(muted)
                         syncButton.text = "Install Health Connect"
                         syncButton.visibility = View.VISIBLE
+                        syncButton.isEnabled = true
                         syncButton.setOnClickListener {
                             val context = requireContext()
                             val pm = context.packageManager
                             val intent = pm.getLaunchIntentForPackage("androidx.health.connect")
                             if (intent != null) startActivity(intent)
                         }
+                        troubleshootingLink.visibility = View.GONE
                     }
                     is SleepSyncManager.SyncResult.Failed -> {
                         syncCard.visibility = View.VISIBLE
                         syncMessage.text = "Sync failed."
                         syncMessage.setTextColor(muted)
-                        syncButton.text = "Retry"
+                        if (isSyncing) {
+                            syncButton.text = "Syncing..."
+                            syncButton.isEnabled = false
+                        } else {
+                            syncButton.text = "Retry"
+                            syncButton.isEnabled = true
+                        }
                         syncButton.visibility = View.VISIBLE
                         syncButton.setOnClickListener {
                             viewModel.refresh()
                         }
+                        troubleshootingLink.visibility = View.GONE
                     }
                     null -> {
                         syncCard.visibility = View.VISIBLE
-                        syncMessage.text = "Not yet synced."
+                        syncMessage.text = "No sleep data found for last night. Sleep score and XP aren't available yet. Open your companion app to sync."
                         syncMessage.setTextColor(muted)
-                        syncButton.text = "Sync"
+                        if (isSyncing) {
+                            syncButton.text = "Syncing..."
+                            syncButton.isEnabled = false
+                        } else {
+                            syncButton.text = "Sync"
+                            syncButton.isEnabled = true
+                        }
                         syncButton.visibility = View.VISIBLE
                         syncButton.setOnClickListener {
                             viewModel.refresh()
                         }
+                        troubleshootingLink.visibility = View.GONE
                     }
                 }
 
