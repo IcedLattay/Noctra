@@ -10,7 +10,7 @@
     <string name="companion_last_night_sleep">Last Night\'s Sleep</string>
     <string name="companion_sleep_score_format">%1$d/100</string>
     <string name="morning_dialog_title">Good Morning!</string>
-    <string name="morning_dialog_subtitle">Here is how you slept last night:</string>
+    <string name="morning_dialog_subtitle">Here\'s how you slept last night</string>
     <string name="morning_dialog_view_details">View Details</string>
     <string name="morning_dialog_not_now">Not Now</string>
     <string name="morning_dialog_xp_bonus">+%1$d XP Bonus Earned</string>
