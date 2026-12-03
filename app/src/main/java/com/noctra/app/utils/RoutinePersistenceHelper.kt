@@ -38,6 +38,11 @@ object RoutinePersistenceHelper {
     // may exist only in memory.
     private const val KEY_IN_SESSION_ANCHOR = "in_session_anchor"
 
+    // FR-1.4 — ninth field: the session was started with Quick Routine, so a
+    // resume (after a kill, a 5–60 minute return, or the Resume button) runs the
+    // shortest options again instead of the saved durations.
+    private const val KEY_QUICK_MODE = "quick_mode"
+
     private lateinit var prefs: SharedPreferences
 
     fun init(context: Context) {
@@ -140,6 +145,18 @@ object RoutinePersistenceHelper {
         return prefs.getLong(KEY_IN_SESSION_ANCHOR, 0L)
     }
 
+    // ─── Quick Routine (FR-1.4) ───────────────────────────────────────────
+
+    /** True when the cached session is a Quick Routine. Written by startSession. */
+    fun setQuickMode(quick: Boolean) {
+        prefs.edit().putBoolean(KEY_QUICK_MODE, quick).apply()
+    }
+
+    /** False when not recorded (a normal session, or a cache from before Quick existed). */
+    fun isQuickMode(): Boolean {
+        return prefs.getBoolean(KEY_QUICK_MODE, false)
+    }
+
     // ─── Convenience ──────────────────────────────────────────────────────
 
     /**
@@ -174,6 +191,7 @@ object RoutinePersistenceHelper {
             .remove(KEY_AWAY_SINCE)
             .remove(KEY_STEP_START)
             .remove(KEY_IN_SESSION_ANCHOR)
+            .remove(KEY_QUICK_MODE)
             .apply()
     }
 }
