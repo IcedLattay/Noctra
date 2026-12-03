@@ -26,6 +26,7 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.noctra.app.R
 import com.noctra.app.databinding.FragmentCompanionBinding
 import com.noctra.app.ui.companion.adapters.ShopItemAdapter
+import com.noctra.app.data.repository.SleepSyncManager
 import com.noctra.app.utils.UserSession
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -41,6 +42,9 @@ class CompanionFragment : Fragment() {
     private var currentStageLevel: Int = -1
     private var previousOutfitAsset: String? = null
     private var isCustomizeMode = false
+    
+    // FR-3.1: sync-state label shown on the Companion surface
+    private lateinit var syncStateLabel: android.widget.TextView
     
     // Dialog Queue Logic
     private sealed class PendingDialog {
@@ -159,6 +163,12 @@ class CompanionFragment : Fragment() {
         setupListeners()
         setupBackNavigation()
         observeUiState()
+
+        // FR-3.1: sync-state label with remedy, shown on the Companion surface
+        syncStateLabel = android.widget.TextView(requireContext())
+        syncStateLabel.textSize = 13f
+        syncStateLabel.setPadding(4, 2, 4, 2)
+        (view as? android.view.ViewGroup)?.addView(syncStateLabel)
 
         // Start skeleton animations: spinner spins natively, placeholders pulse
         binding.skeletonSpinner.visibility = View.VISIBLE
@@ -292,6 +302,7 @@ class CompanionFragment : Fragment() {
         if (state.isOffline) {
             noInternetView?.visibility = View.VISIBLE
             companionRoot?.visibility = View.GONE
+            syncStateLabel.visibility = View.GONE
             setupRetryButton()
             return
         } else {
@@ -344,7 +355,42 @@ class CompanionFragment : Fragment() {
                     showAllItems()
                 }
             }
-            
+
+            // FR-3.1: render sync state + remedy on the Companion surface
+            val syncResult = state.syncResult
+            when (syncResult) {
+                is SleepSyncManager.SyncResult.Synced -> {
+                    syncStateLabel.visibility = View.VISIBLE
+                    syncStateLabel.text = "Synced at ${syncResult.record.sessionDate}"
+                    syncStateLabel.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.analytics_score))
+                }
+                SleepSyncManager.SyncResult.NoData -> {
+                    syncStateLabel.visibility = View.VISIBLE
+                    syncStateLabel.text = "No sleep data found for last night. Sleep score and XP aren't available yet. Open Gadgetbridge to sync."
+                    syncStateLabel.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.analytics_muted))
+                }
+                SleepSyncManager.SyncResult.PermissionDenied -> {
+                    syncStateLabel.visibility = View.VISIBLE
+                    syncStateLabel.text = "Open Health Connect settings to grant sleep access."
+                    syncStateLabel.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.analytics_muted))
+                }
+                SleepSyncManager.SyncResult.HealthConnectUnavailable -> {
+                    syncStateLabel.visibility = View.VISIBLE
+                    syncStateLabel.text = "Install Health Connect to enable sleep tracking."
+                    syncStateLabel.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.analytics_muted))
+                }
+                is SleepSyncManager.SyncResult.Failed -> {
+                    syncStateLabel.visibility = View.VISIBLE
+                    syncStateLabel.text = "Sync failed. Tap Retry."
+                    syncStateLabel.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.analytics_muted))
+                }
+                null -> {
+                    syncStateLabel.visibility = View.VISIBLE
+                    syncStateLabel.text = "Not yet synced."
+                    syncStateLabel.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.analytics_muted))
+                }
+            }
+
             if (state.error != null) {
                 android.widget.Toast.makeText(requireContext(), state.error, android.widget.Toast.LENGTH_LONG).show()
             }

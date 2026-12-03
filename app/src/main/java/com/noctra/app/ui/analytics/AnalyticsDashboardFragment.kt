@@ -12,6 +12,7 @@ import androidx.lifecycle.lifecycleScope
 import com.noctra.app.R
 import com.noctra.app.domain.usecase.BedtimeAdherenceCalculator
 import com.noctra.app.domain.usecase.InsightGenerationUseCase
+import com.noctra.app.data.repository.SleepSyncManager
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -65,8 +66,16 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
         val trendChart = view.findViewById<SleepTrendChartView>(R.id.chart_trend)
         val trendPlaceholder = view.findViewById<TextView>(R.id.trend_placeholder)
 
+        // FR-3.1: sync-state line with remedy, shown on the Last Night panel
+        val syncStateLabel = TextView(requireContext())
+        syncStateLabel.textSize = 13f
+        syncStateLabel.setPadding(4, 2, 4, 2)
+
         val mainContent = view.findViewById<View>(R.id.mainContent)
         val noInternetView = view.findViewById<View>(R.id.noInternetView)
+
+        // Add sync-state label into the main content container
+        (mainContent as? ViewGroup)?.addView(syncStateLabel)
 
 
         // Detail block navigation — ±1 day per tap (§3 small steps)
@@ -216,6 +225,41 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
                         formatDate(LocalDate.now().minusDays(1).toString())
                     lastNightLabel.text = getString(R.string.analytics_no_sleep_data)
                     lastNightLabel.setTextColor(black)
+                }
+
+                // ─── FR-3.1: sync-state line with remedy on Last Night panel ─────
+                val syncResult = state.syncResult
+                when (syncResult) {
+                    is SleepSyncManager.SyncResult.Synced -> {
+                        syncStateLabel.visibility = View.VISIBLE
+                        syncStateLabel.text = "Synced at ${syncResult.record.sessionDate}"
+                        syncStateLabel.setTextColor(ContextCompat.getColor(requireContext(), R.color.analytics_score))
+                    }
+                    SleepSyncManager.SyncResult.NoData -> {
+                        syncStateLabel.visibility = View.VISIBLE
+                        syncStateLabel.text = "No sleep data found for last night. Sleep score and XP aren't available yet. Open Gadgetbridge to sync."
+                        syncStateLabel.setTextColor(ContextCompat.getColor(requireContext(), R.color.analytics_muted))
+                    }
+                    SleepSyncManager.SyncResult.PermissionDenied -> {
+                        syncStateLabel.visibility = View.VISIBLE
+                        syncStateLabel.text = "Open Health Connect settings to grant sleep access."
+                        syncStateLabel.setTextColor(ContextCompat.getColor(requireContext(), R.color.analytics_muted))
+                    }
+                    SleepSyncManager.SyncResult.HealthConnectUnavailable -> {
+                        syncStateLabel.visibility = View.VISIBLE
+                        syncStateLabel.text = "Install Health Connect to enable sleep tracking."
+                        syncStateLabel.setTextColor(ContextCompat.getColor(requireContext(), R.color.analytics_muted))
+                    }
+                    is SleepSyncManager.SyncResult.Failed -> {
+                        syncStateLabel.visibility = View.VISIBLE
+                        syncStateLabel.text = "Sync failed. Tap Retry."
+                        syncStateLabel.setTextColor(ContextCompat.getColor(requireContext(), R.color.analytics_muted))
+                    }
+                    null -> {
+                        syncStateLabel.visibility = View.VISIBLE
+                        syncStateLabel.text = "Not yet synced."
+                        syncStateLabel.setTextColor(ContextCompat.getColor(requireContext(), R.color.analytics_muted))
+                    }
                 }
 
                 // §2.3 / §7: the use case decides the outcome and the number;
