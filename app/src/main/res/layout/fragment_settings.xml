@@ -399,7 +399,13 @@
                 style="@style/SettingsCard"
                 android:layout_marginTop="8dp">
 
-                <LinearLayout style="@style/SettingsRow">
+                <LinearLayout
+                    android:id="@+id/row_app_version"
+                    style="@style/SettingsRow"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:background="?attr/selectableItemBackground">
+
                     <ImageView
                         style="@style/SettingsRowIcon"
                         android:src="@drawable/ic_info_circle"

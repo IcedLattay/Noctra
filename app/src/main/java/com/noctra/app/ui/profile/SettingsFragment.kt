@@ -61,11 +61,18 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         val appVersion = view.findViewById<TextView>(R.id.value_app_version)
         appVersion.text = BuildConfig.VERSION_NAME
 
+        // Debug panel entry. The whole row is the long-press target (the
+        // version value is a tiny TextView that's easy to hit precisely), and
+        // a short tap on the version number also opens it. Debug builds only.
         if (BuildConfig.DEBUG) {
-            appVersion.setOnLongClickListener {
+            val openDebugPanel = {
                 findNavController().navigate(R.id.debug_graph)
                 true
             }
+            view.findViewById<View>(R.id.row_app_version).apply {
+                setOnLongClickListener { openDebugPanel() }
+            }
+            appVersion.setOnClickListener { openDebugPanel() }
         }
 
         // Check for updates row — manual check with immediate feedback
