@@ -86,6 +86,13 @@ class SleepSyncManager {
     // ---------------------------------------------------------------------
 
     fun isHealthConnectAvailable(context: Context = NoctraApplication.instance): Boolean {
+        // DEBUG-ONLY override for FR-3.1 mockup 8 testing (HC not installed).
+        // The flag is false in every normal run, so real availability checks are
+        // completely unchanged.
+        if (DebugSyncFault.forceHealthConnectUnavailable) {
+            Log.w(TAG, "DebugSyncFault.forceHealthConnectUnavailable — reporting HC unavailable")
+            return false
+        }
         return HealthConnectPermissionHelper.isAvailable(context)
     }
 

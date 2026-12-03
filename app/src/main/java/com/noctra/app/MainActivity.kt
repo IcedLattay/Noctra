@@ -1073,4 +1073,13 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
             Toast.LENGTH_SHORT
         ).show()
     }
+
+    override fun onToggleForceHealthConnectUnavailable(enabled: Boolean) {
+        com.noctra.app.utils.DebugSyncFault.forceHealthConnectUnavailable = enabled
+        Toast.makeText(
+            this@MainActivity,
+            if (enabled) "Health Connect will report unavailable (debug)" else "Force HC unavailable off",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
 }
