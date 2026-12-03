@@ -109,6 +109,11 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             findNavController().navigate(R.id.action_settings_to_healthEducation)
         }
 
+        // Help center entry row (§1.4)
+        view.findViewById<View>(R.id.row_help_center).setOnClickListener {
+            findNavController().navigate(R.id.action_settings_to_helpCenter)
+        }
+
         // Privacy Policy + Terms of Use (placeholder URLs)
         view.findViewById<View>(R.id.row_privacy_policy).setOnClickListener {
             openUrl("https://example.com/privacy")
