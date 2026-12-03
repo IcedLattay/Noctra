@@ -176,6 +176,7 @@
     <string name="setup_instructions_intro_title">Connect your watch</string>
     <string name="setup_instructions_intro_desc">Connect your watch through Gadgetbridge so Noctra can read your sleep, heart rate, and movement.</string>
     <string name="setup_instructions_continue">Continue</string>
+    <string name="band_fit_guidance">Wear your watch snug against your wrist, not tight. A band worn too loosely may record nothing.</string>
     <string name="setup_step1_pill">STEP 1</string>
     <string name="setup_step1_title">Install Gadgetbridge</string>
     <string name="setup_step1_body">1. Install the F-Droid app store (allow your phone to install unknown apps if asked).\n2. Inside F-Droid, search for and install Gadgetbridge.\n3. After Gadgetbridge is installed, you can uninstall F-Droid.</string>
