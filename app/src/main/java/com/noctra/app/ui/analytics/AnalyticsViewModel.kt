@@ -10,6 +10,7 @@ import com.noctra.app.data.model.SleepRecord
 import com.noctra.app.data.model.UserProfile
 import com.noctra.app.data.repository.RoutineSessionRepository
 import com.noctra.app.data.repository.SleepRecordRepository
+import com.noctra.app.data.repository.SleepSyncManager
 import com.noctra.app.data.repository.UserProfileRepository
 import com.noctra.app.domain.usecase.BedtimeAdherenceCalculator
 import com.noctra.app.domain.usecase.InsightGenerationUseCase
@@ -55,6 +56,7 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
     private val profileRepo = UserProfileRepository()
     private val insightUseCase = InsightGenerationUseCase()
     private val adherenceCalculator = BedtimeAdherenceCalculator()
+    private val sleepSyncManager = SleepSyncManager()
     private val networkObserver = NetworkObserver(application)
 
     private val _state = MutableStateFlow(AnalyticsUiState())
@@ -222,6 +224,14 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
                         )
                     }
                     val profile = async { profileRepo.getOrCreateProfile(userId) }
+                    // FR-3.1: surface the most recent sync outcome for last night
+                    val sync = async {
+                        try {
+                            sleepSyncManager.syncSessionDate(userId, LocalDate.now().minusDays(1))
+                        } catch (e: Exception) {
+                            SleepSyncManager.SyncResult.Failed(e)
+                        }
+                    }
 
                     val dr = detailRecords.await()
                     val ds = detailSessions.await()
@@ -230,12 +240,14 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
                     val iss = insightSessions.await()
                     val ln = lastNight.await()
                     val p = profile.await()
+                    val sr = sync.await()
 
                     _state.value = _state.value.copy(
                         isLoading = false,
                         isOffline = false,
                         targetBedtime = p.targetBedtime,
                         lastNightRecord = ln,
+                        syncResult = sr,
                         detailScores = buildScores(s.detailStart, dr, DETAIL_DAYS),
                         detailCompletion = buildCompletionStatuses(
                             s.detailStart, ds
@@ -449,7 +461,11 @@ data class AnalyticsUiState(
 
     // ── Shared / navigation ──
     val lastNightRecord: SleepRecord? = null,
-    val targetBedtime: String? = null
+    val targetBedtime: String? = null,
+
+    // ── Sync state (FR-3.1) ──
+    /** Most recent sync outcome for last night; null until a sync has run. */
+    val syncResult: SleepSyncManager.SyncResult? = null
 ) {
     /**
      * §2.2 gate: the trend hides behind a placeholder until roughly two weeks of

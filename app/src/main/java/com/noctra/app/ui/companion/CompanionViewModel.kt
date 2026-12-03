@@ -63,7 +63,9 @@ class CompanionViewModel(
         val lastSleepScore: Int? = null,
         val equippedOutfit: ShopItem? = null,
         val shopItems: List<ShopItemUiModel> = emptyList(),
-        val error: String? = null
+        val error: String? = null,
+        // FR-3.1: most recent sync outcome for last night
+        val syncResult: SleepSyncManager.SyncResult? = null
     )
 
     private val _uiState = MutableStateFlow(CompanionUiState())
@@ -171,10 +173,12 @@ class CompanionViewModel(
                 val sessionDate = java.time.LocalDate.now().minusDays(1)
                 Log.d(TAG, "loadData — shownDate=$shownDate, sessionDate=$sessionDate, journeyStart=$journeyStart (caller said $lastShownSleepDate)")
                 val predatesJourney = journeyStart != null && sessionDate.isBefore(journeyStart)
+                // FR-3.1: capture the sync result so it can be surfaced with its remedy
+                var latestSyncResult: SleepSyncManager.SyncResult? = null
                 if (shownDate != sessionDate.toString() && !predatesJourney) {
                     Log.d(TAG, "loadData — triggering inline sync for $sessionDate")
-                    val syncResult = sleepSyncManager.syncSessionDate(userId, sessionDate)
-                    Log.d(TAG, "loadData — syncResult: $syncResult")
+                    latestSyncResult = sleepSyncManager.syncSessionDate(userId, sessionDate)
+                    Log.d(TAG, "loadData — syncResult: $latestSyncResult")
                 } else {
                     Log.d(TAG, "loadData — sync skipped (${if (predatesJourney) "night predates journey" else "already synced today"})")
                 }
@@ -197,7 +201,7 @@ class CompanionViewModel(
                     }
                 }
 
-                refreshData(userId, shownDate, triggerMorningPopup = true)
+                refreshData(userId, shownDate, triggerMorningPopup = true, syncResult = latestSyncResult)
             } catch (e: Exception) {
                 Log.e(TAG, "Load failed", e)
                 val isOffline = !networkObserver.checkNow()
@@ -221,7 +225,8 @@ class CompanionViewModel(
     private suspend fun refreshData(
         userId: String, 
         lastShownSleepDate: String?, 
-        triggerMorningPopup: Boolean = true
+        triggerMorningPopup: Boolean = true,
+        syncResult: SleepSyncManager.SyncResult? = null
     ) {
         try {
             val profile = userProfileRepository.getOrCreateProfile(userId)
@@ -268,7 +273,8 @@ class CompanionViewModel(
                         lastSleepScore = latestSleep?.compositeScore,
                         equippedOutfit = equippedOutfit,
                         shopItems = uiModels,
-                        error = null
+                        error = null,
+                        syncResult = syncResult
                     )
                 }
 
