@@ -123,4 +123,47 @@ class RoutinePersistenceHelperTest {
         // 0 = not recorded, so offerResume falls back instead of reusing a stale count.
         assertEquals(0, RoutinePersistenceHelper.getTotalSteps())
     }
+
+    // ─── FR-1.4: quick_mode (ninth field) ────────────────────────────────
+
+    @Test
+    fun `quick mode defaults to false - a normal session or a cache from before Quick`() {
+        RoutinePersistenceHelper.setLastActivityTimestamp(111L)
+        assertFalse(RoutinePersistenceHelper.isQuickMode())
+    }
+
+    @Test
+    fun `quick mode round trips and coexists with the other fields`() {
+        RoutinePersistenceHelper.setActiveSessionId("abc")
+        RoutinePersistenceHelper.setCurrentStepIndex(1)
+        RoutinePersistenceHelper.setTotalSteps(3)
+        RoutinePersistenceHelper.setQuickMode(true)
+
+        assertTrue(RoutinePersistenceHelper.isQuickMode())
+        assertEquals("abc", RoutinePersistenceHelper.getActiveSessionId())
+        assertEquals(1, RoutinePersistenceHelper.getCurrentStepIndex())
+        assertEquals(3, RoutinePersistenceHelper.getTotalSteps())
+
+        RoutinePersistenceHelper.setQuickMode(false) // a later normal session overwrites it
+        assertFalse(RoutinePersistenceHelper.isQuickMode())
+    }
+
+    @Test
+    fun `clear removes quick mode`() {
+        RoutinePersistenceHelper.setLastActivityTimestamp(111L)
+        RoutinePersistenceHelper.setQuickMode(true)
+
+        RoutinePersistenceHelper.clear()
+
+        assertFalse(RoutinePersistenceHelper.isQuickMode())
+        assertFalse(FakePrefsKeys.present().contains("quick_mode"))
+    }
+
+    private object FakePrefsKeys {
+        fun present(): Set<String> {
+            val f = RoutinePersistenceHelper::class.java.getDeclaredField("prefs")
+            f.isAccessible = true
+            return (f.get(RoutinePersistenceHelper) as FakePrefs).map.keys
+        }
+    }
 }

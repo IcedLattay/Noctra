@@ -48,6 +48,7 @@ class RoutineCacheSurvivesReinitTest {
         h.setAwaySince(1_700_000_000_002L)
         h.setStepStart(1_700_000_000_003L)
         h.setInSessionAnchor(1_700_000_000_004L)
+        h.setQuickMode(true) // FR-1.4: the ninth field — a Quick session stays Quick on resume
         // apply() is async; make sure it is on disk before "the process dies".
         ctx.getSharedPreferences("routine_persistence_prefs", Context.MODE_PRIVATE).edit().commit()
 
@@ -61,6 +62,7 @@ class RoutineCacheSurvivesReinitTest {
         assertEquals(1_700_000_000_002L, h.getAwaySince())
         assertEquals(1_700_000_000_003L, h.getStepStart())
         assertEquals(1_700_000_000_004L, h.getInSessionAnchor())
+        assertTrue(h.isQuickMode())
         assertTrue(h.hasActiveSession())
     }
 }

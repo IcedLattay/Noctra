@@ -62,8 +62,28 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
      */
     var previewMode: Boolean = false
 
-    fun setupSession(activities: List<Activity>, routineConfigId: String, currentStreak: Int) {
-        this.activities = activities
+    /**
+     * FR-1.4: true when this session was started with Quick Routine. Set only by
+     * setupSession; startSession records it on the routine_sessions row and in
+     * the resume cache.
+     */
+    var quickMode: Boolean = false; private set
+
+    /**
+     * Seeds the session. [quickMode] true (Quick Routine, FR-1.4) runs every saved
+     * activity in the saved order, each switched to its shortest option — the
+     * steps come from QuickRoutine.stepsFor, the same function the confirmation
+     * sheet uses. There is no time budget. false (Begin, deep links) runs the
+     * saved routine unchanged.
+     */
+    fun setupSession(
+        activities: List<Activity>,
+        routineConfigId: String,
+        currentStreak: Int,
+        quickMode: Boolean = false
+    ) {
+        this.activities = com.noctra.app.domain.routine.QuickRoutine.stepsFor(activities, quickMode)
+        this.quickMode = quickMode
         this.routineConfigId = routineConfigId
         this.currentStreak = currentStreak
         previewMode = false
@@ -78,6 +98,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
      */
     fun seedPreview(previewActivities: List<Activity>) {
         this.activities = previewActivities
+        this.quickMode = false
         this.routineConfigId = ""
         this.currentStreak = 0
         previewMode = true
@@ -307,6 +328,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
         _isInitialized.value = false
         _isWindowExpired.value = false
         activities = emptyList()
+        quickMode = false
         routineConfigId = ""
         currentStreak = 0
         _sessionState.value = SessionState.Ready
@@ -347,7 +369,8 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
                     userId = userId,
                     routineConfigId = routineConfigId,
                     sessionDate = todayDate,
-                    startTimestamp = sessionStartTimestamp
+                    startTimestamp = sessionStartTimestamp,
+                    quickMode = quickMode // FR-1.4: marks the row only for Quick
                 )
                 activeSessionId = session.id
                 android.util.Log.d("StreakDebug", "SESSION STARTED id=$activeSessionId")
@@ -374,6 +397,7 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
             RoutinePersistenceHelper.setActiveSessionId(activeSessionId)
             RoutinePersistenceHelper.setCurrentStepIndex(0)
             RoutinePersistenceHelper.setTotalSteps(activities.size) // FR-1.1: real step count for offerResume
+            RoutinePersistenceHelper.setQuickMode(quickMode) // FR-1.4: a resume stays Quick
             RoutinePersistenceHelper.setLastActivityTimestamp(System.currentTimeMillis())
             // FR-2.1/2.3: fresh session — zero elapsed counting from now, not away,
             // step 0 starts now.
@@ -709,7 +733,13 @@ class RoutineViewModel(application: Application) : AndroidViewModel(application)
                 }
                 val storedStepIndex = RoutinePersistenceHelper.getCurrentStepIndex()
 
-                setupSession(hydratedActivities, activeRoutine.id, streak)
+                // FR-1.4: a Quick session resumes as Quick — the cached flag switches
+                // the re-read saved steps back to their shortest options, so the
+                // carried activity time is rebuilt against the length that was running.
+                setupSession(
+                    hydratedActivities, activeRoutine.id, streak,
+                    quickMode = RoutinePersistenceHelper.isQuickMode()
+                )
                 activeSessionId = RoutinePersistenceHelper.getActiveSessionId() // may be null — see Flag 1
                 _currentStepIndex.value = pendingResumeStepIndex.coerceIn(0, hydratedActivities.size - 1)
                 _sessionState.value = SessionState.InProgress
