@@ -54,40 +54,25 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Intro card -->
-        <com.google.android.material.card.MaterialCardView
+        <!-- Intro (plain text, no card — leader mockup) -->
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            app:cardBackgroundColor="#16056E"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp">
+            android:text="@string/setup_instructions_intro_title"
+            android:textColor="#16056E"
+            android:textSize="16sp"
+            android:textStyle="bold" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp">
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:text="@string/setup_instructions_intro_desc"
+            android:textColor="@color/noctra_text_muted"
+            android:textSize="14sp" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/setup_instructions_intro_title"
-                    android:textColor="@color/white"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="@string/setup_instructions_intro_desc"
-                    android:textColor="#BFFFFFFF"
-                    android:textSize="14sp" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Step 1 card: Install Gadgetbridge (manual install steps are primary content) -->
+        <!-- Step 1 card: Install your watch's companion app -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -105,40 +90,28 @@
                 android:orientation="horizontal"
                 android:padding="16dp">
 
-                <FrameLayout
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="@drawable/bg_circle_grey">
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:layout_gravity="center"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_external_link" />
-                </FrameLayout>
+                <TextView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="12dp"
+                    android:background="@drawable/bg_circle_grey"
+                    android:backgroundTint="@color/noctra_purple_faint"
+                    android:gravity="center"
+                    android:text="1"
+                    android:textColor="#522ABE"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_your_rank_pill"
-                        android:text="@string/setup_step1_pill"
-                        android:textColor="@color/white"
-                        android:textSize="10sp"
-                        android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/tvStep1Title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
                         android:textColor="@android:color/black"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -154,7 +127,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Step 2 card: Pair your watch -->
+        <!-- Step 2 card: Pair your watch (states Bluetooth; help-center link) -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -172,40 +145,28 @@
                 android:orientation="horizontal"
                 android:padding="16dp">
 
-                <FrameLayout
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="@drawable/bg_circle_grey">
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:layout_gravity="center"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_bluetooth" />
-                </FrameLayout>
+                <TextView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="12dp"
+                    android:background="@drawable/bg_circle_grey"
+                    android:backgroundTint="@color/noctra_purple_faint"
+                    android:gravity="center"
+                    android:text="2"
+                    android:textColor="#522ABE"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_your_rank_pill"
-                        android:text="@string/setup_step2_pill"
-                        android:textColor="@color/white"
-                        android:textSize="10sp"
-                        android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/tvStep2Title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
                         android:textColor="@android:color/black"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -219,13 +180,21 @@
                         android:textSize="14sp" />
 
                     <TextView
-                        android:id="@+id/tvStep2DeepLink"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/setup_step2_pair_helper"
+                        android:textColor="@color/noctra_text_muted"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tvStep2HelpLink"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:clickable="true"
                         android:focusable="true"
-                        android:text="@string/setup_step2_open_bluetooth"
+                        android:text="@string/setup_step2_help_link"
                         android:textColor="#5C25F0"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -251,40 +220,28 @@
                 android:orientation="horizontal"
                 android:padding="16dp">
 
-                <FrameLayout
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="@drawable/bg_circle_grey">
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:layout_gravity="center"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_sync" />
-                </FrameLayout>
+                <TextView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="12dp"
+                    android:background="@drawable/bg_circle_grey"
+                    android:backgroundTint="@color/noctra_purple_faint"
+                    android:gravity="center"
+                    android:text="3"
+                    android:textColor="#522ABE"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_your_rank_pill"
-                        android:text="@string/setup_step3_pill"
-                        android:textColor="@color/white"
-                        android:textSize="10sp"
-                        android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/tvStep3Title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
                         android:textColor="@android:color/black"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -321,6 +278,35 @@
                 android:text="@string/band_fit_guidance"
                 android:textColor="@color/noctra_text_muted"
                 android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- Help-center footer (FR-5.2 — link is a TODO no-op until the help center exists) -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="16dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/setup_help_footer"
+                android:textColor="@color/noctra_text_muted"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tvHelpCenter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:text="@string/setup_help_center_link"
+                android:textColor="#5C25F0"
+                android:textSize="13sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- Continue (only action — no skip on this screen) -->

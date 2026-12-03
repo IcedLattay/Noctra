@@ -1,9 +1,6 @@
 package com.noctra.app.ui.health
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.os.Bundle
-import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -46,16 +43,14 @@ class SetupInstructionsFragment : Fragment() {
             bodyView.setText(step.bodyRes)
         }
 
-        // Step 2's optional deep link (text, optional deep link, optional checkable
-        // flag). Manual instructions always stay visible alongside it; a missing
-        // handler must never block (constraint: no failure path blocks onboarding).
-        // checkable = false for every step — Noctra never shows a verified tick for
-        // a precondition it did not check (constraint #4).
-        val pairStep = steps[1]
-        binding.tvStep2DeepLink.visibility =
-            if (pairStep.deepLink != null) View.VISIBLE else View.GONE
-        binding.tvStep2DeepLink.setOnClickListener {
-            openDeepLink(pairStep.deepLink)
+        // Step 2's help-center link and the footer's Help Center link are both
+        // TODO: the help center is not built yet. Taps must do nothing visible,
+        // must not crash, and must not navigate.
+        binding.tvStep2HelpLink.setOnClickListener {
+            // TODO(FR-5.2): open the help center article for watch pairing.
+        }
+        binding.tvHelpCenter.setOnClickListener {
+            // TODO(FR-5.2): open the help center.
         }
 
         binding.btnContinue.setOnClickListener {
@@ -67,16 +62,6 @@ class SetupInstructionsFragment : Fragment() {
                 saveStep(5)
                 findNavController().navigate(R.id.action_setupInstructions_to_onboardingSummary)
             }
-        }
-    }
-
-    private fun openDeepLink(action: String?) {
-        if (action == null) return
-        try {
-            startActivity(Intent(action))
-        } catch (_: ActivityNotFoundException) {
-            // No app can handle this action — the manual instructions on the card
-            // remain the primary content. Never block onboarding.
         }
     }
 
@@ -95,14 +80,13 @@ class SetupInstructionsFragment : Fragment() {
         /**
          * FR-5.2 / DC-11 content structure — one generic list of steps shipped with
          * the build. The static layout mirrors this list 1:1 (step 1 = index 0 …).
-         * Text lives in strings.xml; [SetupStep.deepLink] is an optional intent
-         * action; [SetupStep.checkable] is reserved and false for every step here
-         * (the screen lists instructions, it does not track progress — FR-5.3 cut).
+         * Text lives in strings.xml; [SetupStep.checkable] is reserved and false for
+         * every step here (the screen lists instructions, it does not track progress
+         * — FR-5.3 cut, and no step ever shows a verified tick).
          */
         data class SetupStep(
             @param:StringRes val titleRes: Int,
             @param:StringRes val bodyRes: Int,
-            val deepLink: String? = null,
             val checkable: Boolean = false,
         )
 
@@ -114,7 +98,6 @@ class SetupInstructionsFragment : Fragment() {
             SetupStep(
                 titleRes = R.string.setup_step2_title,
                 bodyRes = R.string.setup_step2_body,
-                deepLink = Settings.ACTION_BLUETOOTH_SETTINGS,
             ),
             SetupStep(
                 titleRes = R.string.setup_step3_title,
