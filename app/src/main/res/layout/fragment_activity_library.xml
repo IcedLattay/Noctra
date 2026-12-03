@@ -78,7 +78,7 @@
                         android:id="@+id/tvSelectionCount"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="0 selected — add 3 more"
+                        android:text="0 selected — choose 1–3"
                         android:textSize="15sp"
                         android:textStyle="bold"
                         android:textColor="#16056E" />
@@ -87,7 +87,7 @@
                         android:id="@+id/tvSelectionHint"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Exactly 3 activities required"
+                        android:text="Choose 1–3 activities"
                         android:textSize="13sp"
                         android:textColor="#5C4A00"
                         android:layout_marginTop="2dp" />

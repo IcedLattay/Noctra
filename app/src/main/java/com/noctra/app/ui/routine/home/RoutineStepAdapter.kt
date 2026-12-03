@@ -57,7 +57,8 @@ class RoutineStepAdapter(
         fun bind(activity: Activity, stepNumber: Int) {
             tvStepNumber.text    = stepNumber.toString()
             tvActivityLabel.text = activity.label
-            tvDuration.text      = "${activity.defaultDurationMinutes} minutes"
+            // FR-1.2: the step's picked duration, else the library default.
+            tvDuration.text      = "${com.noctra.app.domain.routine.ActivityDurationOptions.displayMinutes(activity.durationSeconds)} minutes"
 
             ActivityIllustrations.load(ivIcon, activity.label)
         }

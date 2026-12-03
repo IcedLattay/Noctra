@@ -71,15 +71,19 @@
                     android:textSize="14sp"
                     tools:text="Slow-Paced Breathing" />
 
+                <!-- FR-1.2: duration control. Tap to pick from the activity's
+                     own options (no free input). -->
                 <TextView
                     android:id="@+id/tv_activity_duration"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:fontFamily="@font/poppinsregular"
-                    android:textColor="#7B6FA0"
+                    android:minHeight="32dp"
+                    android:gravity="center_vertical"
+                    android:background="?attr/selectableItemBackground"
+                    android:fontFamily="@font/poppinssemibold"
+                    android:textColor="@color/noctra_purple"
                     android:textSize="12sp"
-                    tools:text="5 minutes" />
+                    tools:text="Standard (3 min)  ▾" />
             </LinearLayout>
 
             <!-- Chevron steppers — tap to move one slot (exact moves) -->

@@ -44,7 +44,8 @@ class ActivityInfoDialogFragment : DialogFragment() {
                     putString(ARG_LABEL, activity.label)
                     putString(ARG_DESCRIPTION, activity.description)
                     putString(ARG_TYPE, activity.activityType)
-                    putInt(ARG_DURATION, activity.defaultDurationMinutes)
+                    // FR-1.2: seconds of the step's picked duration, else the library default.
+                    putInt(ARG_DURATION, activity.durationSeconds)
                     putInt(ARG_STEP, stepNumber)
                 }
             }
@@ -83,7 +84,8 @@ class ActivityInfoDialogFragment : DialogFragment() {
         val args = requireArguments()
         val label = args.getString(ARG_LABEL)
         val step = args.getInt(ARG_STEP)
-        val minutes = args.getInt(ARG_DURATION)
+        val minutes = com.noctra.app.domain.routine.ActivityDurationOptions
+            .displayMinutes(args.getInt(ARG_DURATION))
 
         ActivityIllustrations.load(view.findViewById<ImageView>(R.id.iv_info_illustration), label)
 
@@ -95,7 +97,7 @@ class ActivityInfoDialogFragment : DialogFragment() {
         }
 
         view.findViewById<TextView>(R.id.tv_info_duration).text =
-            if (minutes == 1) "1 minute" else "$minutes minutes"
+            if (minutes == "1") "1 minute" else "$minutes minutes"
 
         view.findViewById<TextView>(R.id.tv_info_description).text =
             args.getString(ARG_DESCRIPTION).takeUnless { it.isNullOrBlank() }

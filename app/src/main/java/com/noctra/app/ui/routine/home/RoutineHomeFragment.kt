@@ -52,6 +52,8 @@ class RoutineHomeFragment : Fragment() {
     private lateinit var btnResumeRoutine: Button
     private lateinit var layoutCompleted: LinearLayout
     private lateinit var layoutNoRoutine: LinearLayout
+    private lateinit var layoutEndedNotice: LinearLayout
+    private lateinit var tvEndedNotice: TextView
 
     // ─── Lifecycle ───────────────────────────────────────────────────────────
 
@@ -88,9 +90,14 @@ class RoutineHomeFragment : Fragment() {
         btnResumeRoutine  = view.findViewById(R.id.btn_resume_routine)
         layoutCompleted   = view.findViewById(R.id.layout_completed_state)
         layoutNoRoutine   = view.findViewById(R.id.layout_no_routine_state)
+        layoutEndedNotice = view.findViewById(R.id.layout_ended_notice)
+        tvEndedNotice     = view.findViewById(R.id.tv_ended_notice)
     }
 
     private fun setupListeners() {
+        view?.findViewById<View>(R.id.btn_dismiss_ended_notice)?.setOnClickListener {
+            routineViewModel.clearEndedNotice()
+        }
     }
 
     // ─── State Observation ───────────────────────────────────────────────────
@@ -98,11 +105,34 @@ class RoutineHomeFragment : Fragment() {
     private fun observeState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                homeViewModel.state.collect { state ->
-                    renderState(state)
+                launch {
+                    homeViewModel.state.collect { state ->
+                        renderState(state)
+                    }
+                }
+                launch {
+                    routineViewModel.endedNotice.collect { renderEndedNotice(it) }
                 }
             }
         }
+    }
+
+    /**
+     * FR-2.2: explains why the last routine ended without a resume dialog. Stays
+     * until the user dismisses it (✕) or a new routine starts.
+     */
+    private fun renderEndedNotice(reason: RoutineViewModel.EndReason?) {
+        if (reason == null) {
+            layoutEndedNotice.visibility = View.GONE
+            return
+        }
+        tvEndedNotice.text = when (reason) {
+            RoutineViewModel.EndReason.AWAY ->
+                "Your last routine ended because you were away for over an hour. You can start fresh next time."
+            RoutineViewModel.EndReason.SESSION_LIMIT ->
+                "Your last routine ended because it ran past the 60-minute limit. You can start fresh next time."
+        }
+        layoutEndedNotice.visibility = View.VISIBLE
     }
 
     private fun renderState(state: RoutineHomeViewModel.RoutineHomeState) {
@@ -193,18 +223,17 @@ class RoutineHomeFragment : Fragment() {
                 renderCards(state.activities)
                 cardsContainer.visibility = View.VISIBLE
 
+                // FR-2.2: the step comes from the same return rule applied to the
+                // current time away (stored step under 5 min, else Step 1), so the
+                // button never offers a mid-sequence resume it will not honour.
+                val resumeStep = routineViewModel.resumeStepForHome()
+                    .coerceIn(0, (state.activities.size - 1).coerceAtLeast(0))
                 btnResumeRoutine.visibility = View.VISIBLE
-                btnResumeRoutine.text = "Resume Routine (Step ${state.resumeStepIndex + 1} of ${state.activities.size})"
+                btnResumeRoutine.text = "Resume Routine (Step ${resumeStep + 1} of ${state.activities.size})"
                 btnResumeRoutine.setOnClickListener {
-                    // FLAG: relies on routineViewModel.confirmResume(), which
-                    // resumes using whatever step index MainActivity's
-                    // checkRecoveryState() already decided earlier this app
-                    // session (exact step vs restart-at-Activity-1, per the
-                    // 5/60-minute gap rule). This assumes checkRecoveryState()
-                    // has run at least once since app launch — true in
-                    // virtually every real scenario, since MainActivity calls
-                    // it on every onResume(), and this screen can only be
-                    // reached after MainActivity has already resumed once.
+                    // Re-applies the rule at tap time: if the screen sat open across
+                    // the 5-minute mark, the rule (Step 1) wins over the older label.
+                    routineViewModel.resumeStepForHome()
                     routineViewModel.confirmResume()
                     findNavController().navigate(
                         R.id.action_routineHomeFragment_to_routineStartFragment
@@ -263,7 +292,8 @@ class RoutineHomeFragment : Fragment() {
             card.findViewById<TextView>(R.id.tv_step_number).text = "${index + 1}"
             card.findViewById<TextView>(R.id.tv_activity_label).text = activity.label
             card.findViewById<TextView>(R.id.tv_activity_duration).text =
-                "${activity.defaultDurationMinutes} min"
+                // FR-1.2: the step's picked duration, else the library default.
+                "${com.noctra.app.domain.routine.ActivityDurationOptions.displayMinutes(activity.durationSeconds)} min"
             val desc = card.findViewById<TextView>(R.id.tv_activity_description)
             if (activity.description.isNotBlank()) {
                 desc.text = activity.description

@@ -50,13 +50,11 @@ class ActivityGridAdapter(
 
             binding.ivCheckSelected.visibility = if (isSelected) View.VISIBLE else View.GONE
 
-            // Dim unselectable cards when 3 already chosen, and kill the
-            // ripple so they don't look pressable
-            val maxReached = selectedIds.size >= 3
-            val enabled = !maxReached || isSelected
-            // No faded look at max: disabled state is click-blocking only.
+            // FR-1.1: cards are never click-blocked. At the cap, a tap on an
+            // unselected card reaches toggleActivity, which emits the visible
+            // "max reached" message instead of the tap dying silently.
             binding.cardRoot.alpha = 1.0f
-            binding.cardRoot.isClickable = enabled
+            binding.cardRoot.isClickable = true
 
             // Clicks land on the card (the wrapper is just a positioning
             // shell since the restructure) — handler lives here or taps
