@@ -74,6 +74,38 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
         // card to the content container inside it, not to the scroll view itself.
         val contentContainer = (mainContent as? ViewGroup)?.getChildAt(0) as? ViewGroup
 
+        // Create the sync-state card ONCE (not inside the collector, to avoid duplicates)
+        val syncCard = android.widget.LinearLayout(requireContext())
+        syncCard.orientation = android.widget.LinearLayout.VERTICAL
+        syncCard.layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        syncCard.setPadding(16, 12, 16, 12)
+        syncCard.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.analytics_card_bg))
+
+        val syncMessage = android.widget.TextView(requireContext())
+        syncMessage.textSize = 13f
+        syncMessage.layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        syncCard.addView(syncMessage)
+
+        val syncButton = androidx.appcompat.widget.AppCompatButton(requireContext())
+        syncButton.layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        syncButton.setTextColor(android.graphics.Color.WHITE)
+        syncButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.analytics_score)))
+        syncButton.setPadding(20, 8, 20, 8)
+        syncButton.textSize = 13f
+        syncCard.addView(syncButton)
+
+        // Add the card once into the content container
+        contentContainer?.addView(syncCard, 0)
+
 
         // Detail block navigation — ±1 day per tap (§3 small steps)
         btnPrev.setOnClickListener { viewModel.shiftDetail(-1) }
@@ -229,39 +261,6 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
                 val accent = ContextCompat.getColor(requireContext(), R.color.analytics_score)
                 val muted = ContextCompat.getColor(requireContext(), R.color.analytics_muted)
 
-                // Build the sync-state card container
-                val syncCard = android.widget.LinearLayout(requireContext())
-                syncCard.orientation = android.widget.LinearLayout.VERTICAL
-                syncCard.layoutParams = android.widget.LinearLayout.LayoutParams(
-                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-                )
-                syncCard.setPadding(16, 12, 16, 12)
-                syncCard.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.analytics_card_bg))
-
-                val syncMessage = android.widget.TextView(requireContext())
-                syncMessage.textSize = 13f
-                syncMessage.layoutParams = android.widget.LinearLayout.LayoutParams(
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-                )
-                syncCard.addView(syncMessage)
-
-                val syncButton = androidx.appcompat.widget.AppCompatButton(requireContext())
-                syncButton.layoutParams = android.widget.LinearLayout.LayoutParams(
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-                )
-                syncButton.setTextColor(android.graphics.Color.WHITE)
-                syncButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(accent))
-                syncButton.setPadding(20, 8, 20, 8)
-                syncButton.textSize = 13f
-                syncCard.addView(syncButton)
-
-                // Add the card into the content container inside the NestedScrollView,
-                // right after the Last Night panel section
-                contentContainer?.addView(syncCard, 0)
-
                 when (syncResult) {
                     is SleepSyncManager.SyncResult.Synced -> {
                         syncCard.visibility = View.VISIBLE
@@ -270,7 +269,6 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
                         syncButton.text = "Sync"
                         syncButton.visibility = View.VISIBLE
                         syncButton.setOnClickListener {
-                            // FR-3.2 will wire this up; for now, trigger a manual sync via the ViewModel
                             viewModel.refresh()
                         }
                     }
@@ -291,7 +289,6 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
                         syncButton.text = "Open Health Connect Settings"
                         syncButton.visibility = View.VISIBLE
                         syncButton.setOnClickListener {
-                            // Open Health Connect system settings
                             val intent = android.content.Intent(androidx.health.connect.client.HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
                             startActivity(intent)
                         }
@@ -303,7 +300,6 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
                         syncButton.text = "Install Health Connect"
                         syncButton.visibility = View.VISIBLE
                         syncButton.setOnClickListener {
-                            // Open Play Store listing for Health Connect module
                             val context = requireContext()
                             val pm = context.packageManager
                             val intent = pm.getLaunchIntentForPackage("androidx.health.connect")
