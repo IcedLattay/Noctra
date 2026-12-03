@@ -117,8 +117,9 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
         troubleshootingLink.visibility = View.GONE
         syncCard.addView(troubleshootingLink)
 
-        // Add the card once into the content container
-        contentContainer?.addView(syncCard, 0)
+        // Add the sync card INSIDE the Last Night card (bottom of the card content)
+        val cardLastNight = view.findViewById<android.view.ViewGroup>(R.id.card_last_night)
+        cardLastNight?.addView(syncCard)
 
         // Button click listeners (set once)
         syncButton.setOnClickListener {

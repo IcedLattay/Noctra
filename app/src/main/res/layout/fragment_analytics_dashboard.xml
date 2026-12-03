@@ -24,7 +24,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Performance"
+            android:text="Progress"
             android:textColor="@color/noctra_purple_dark"
             android:textSize="24sp"
             android:textStyle="bold" />
@@ -74,7 +74,7 @@
             <!-- Composite score — the only coloured element in this card -->
             <TextView
                 android:id="@+id/last_night_score"
-                android:layout_width="wrap_content"
+                android:layout_width="55dp"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:fontFamily="@font/poppins"

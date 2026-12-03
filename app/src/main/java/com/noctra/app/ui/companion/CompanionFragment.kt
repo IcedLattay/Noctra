@@ -93,7 +93,7 @@ class CompanionFragment : Fragment() {
                     )
                 dialog.setOnDismissCallback { onDialogClosed() }
                 dialog.setOnViewDetailsCallback {
-                    // Switch to the Performance TAB (not a push): analytics
+                    // Switch to the Progress TAB (not a push): analytics
                     // then lives on its own back stack and the companion
                     // tab stays pristine — returning to it can never
                     // restore an analytics screen on top.
