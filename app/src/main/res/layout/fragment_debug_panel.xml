@@ -123,6 +123,17 @@
                     <TextView
                         style="@style/DebugDescription"
                         android:text="Records a missed routine session for the previous night, resets the streak to zero, and queues the missed routine in-app warning message." />
+
+                    <View style="@style/DebugDivider" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switch_force_sync_failure"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Force Sync Failure" />
+                    <TextView
+                        style="@style/DebugDescription"
+                        android:text="When on, the next sync returns a non-fatal Failed outcome so the Failed / Retry UI (FR-3.1 mockups 5/6) can be reached without a real I/O fault. Leaves every other outcome untouched." />
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 
