@@ -79,10 +79,10 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
             orientation = android.widget.LinearLayout.VERTICAL
             gravity = android.view.Gravity.CENTER_HORIZONTAL
             visibility = View.GONE
-            layoutParams = ViewGroup.LayoutParams(
+            layoutParams = android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            )
+            ).apply { topMargin = dp(12) }
         }
 
         // Message block: fixed height in the message-only mockups (3–9) so
@@ -148,7 +148,7 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
             layoutParams = android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            )
+            ).apply { topMargin = dp(14) }
         }
 
         // Glyphs tinted once and reused: retry is white on violet, the
