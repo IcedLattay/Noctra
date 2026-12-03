@@ -70,6 +70,10 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
         val mainContent = view.findViewById<View>(R.id.mainContent)
         val noInternetView = view.findViewById<View>(R.id.noInternetView)
 
+        // NestedScrollView can host only one direct child, so add the sync
+        // card to the content container inside it, not to the scroll view itself.
+        val contentContainer = (mainContent as? ViewGroup)?.getChildAt(0) as? ViewGroup
+
 
         // Detail block navigation — ±1 day per tap (§3 small steps)
         btnPrev.setOnClickListener { viewModel.shiftDetail(-1) }
@@ -254,8 +258,9 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
                 syncButton.textSize = 13f
                 syncCard.addView(syncButton)
 
-                // Add the card into the main content area, right after the Last Night panel
-                (mainContent as? android.view.ViewGroup)?.addView(syncCard)
+                // Add the card into the content container inside the NestedScrollView,
+                // right after the Last Night panel section
+                contentContainer?.addView(syncCard, 0)
 
                 when (syncResult) {
                     is SleepSyncManager.SyncResult.Synced -> {
