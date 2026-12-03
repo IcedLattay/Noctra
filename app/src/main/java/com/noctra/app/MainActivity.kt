@@ -390,8 +390,8 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
                         val startStep = when (profile.onboardingStep) {
                             1 -> R.id.activityLibraryFragment
                             2 -> R.id.routineSequencingFragment
-                            3 -> R.id.healthEducationFragment
-                            4 -> R.id.healthGrantFragment
+                            3 -> R.id.healthGrantFragment
+                            4 -> R.id.setupInstructionsFragment
                             5 -> R.id.onboardingSummaryFragment
                             else -> R.id.bedtimeConfigFragment
                         }

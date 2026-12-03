@@ -35,6 +35,10 @@ class HealthSettingsFragment : Fragment() {
         view.findViewById<View>(R.id.btn_open_health_connect).setOnClickListener {
             openHealthConnectSettings()
         }
+
+        view.findViewById<View>(R.id.btn_view_setup_instructions).setOnClickListener {
+            findNavController().navigate(R.id.action_healthSettings_to_setupInstructions)
+        }
     }
 
     override fun onResume() {

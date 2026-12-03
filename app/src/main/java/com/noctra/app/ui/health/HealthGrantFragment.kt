@@ -58,10 +58,8 @@ class HealthGrantFragment : Fragment() {
             }
         }
 
-        binding.btnSkip.setOnClickListener { showSkipConfirmation() }
-
         // If everything is already granted, this screen has no purpose —
-        // skip straight to Summary (once, on creation only)
+        // advance to the setup instructions (once, on creation only)
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val context = requireContext()
@@ -76,7 +74,7 @@ class HealthGrantFragment : Fragment() {
                     advanceAfterHealthFlow()
                 }
             } catch (e: Exception) {
-                // Stay put on failure — user can Grant or Skip manually
+                // Stay put on failure — user can Grant manually
             }
         }
     }
@@ -144,22 +142,17 @@ class HealthGrantFragment : Fragment() {
         advanceAfterHealthFlow()
     }
 
-    private fun showSkipConfirmation() {
-        SkipHealthBottomSheet().apply {
-            onContinue = { advanceAfterHealthFlow() }
-        }.show(parentFragmentManager, "skip_health")
-    }
-
     /**
-     * Grant success or Skip-continue both advance to the onboarding summary.
-     * (These screens live only in onboarding_graph; post-onboarding permission
-     * management happens via Health Settings' deep link into Health Connect.)
+     * The single permission result — all, partial, or denied — is final for
+     * onboarding: record step 4 and continue to the setup instructions.
+     * (This screen lives only in onboarding_graph; post-onboarding permission
+     * management happens via Health Settings.)
      */
     private fun advanceAfterHealthFlow() {
         UserSession.getUserId(requireContext())?.let { userId ->
-            onboardingViewModel.updateStep(userId, 5)
+            onboardingViewModel.updateStep(userId, 4)
         }
-        findNavController().navigate(R.id.action_healthGrant_to_onboardingSummary)
+        findNavController().navigate(R.id.action_healthGrant_to_setupInstructions)
     }
 
     override fun onDestroyView() {
