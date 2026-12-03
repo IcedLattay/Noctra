@@ -293,7 +293,8 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
                 when (syncResult) {
                     is SleepSyncManager.SyncResult.Synced -> {
                         syncCard.visibility = View.VISIBLE
-                        syncMessage.text = "Last synced: Today, ${syncResult.record.sessionDate}"
+                        val syncTime = LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
+                        syncMessage.text = "Last synced: Today, $syncTime"
                         syncMessage.setTextColor(accent)
                         if (isSyncing) {
                             syncButton.text = "Syncing..."
@@ -340,17 +341,9 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
                     }
                     SleepSyncManager.SyncResult.HealthConnectUnavailable -> {
                         syncCard.visibility = View.VISIBLE
-                        syncMessage.text = "No sleep data found for last night. Sleep score and XP aren't available yet. Health Connect isn't installed on this device."
+                        syncMessage.text = "No sleep data found for last night. Sleep score and XP aren't available yet. Health Connect isn't supported on this device."
                         syncMessage.setTextColor(muted)
-                        syncButton.text = "Install Health Connect"
-                        syncButton.visibility = View.VISIBLE
-                        syncButton.isEnabled = true
-                        syncButton.setOnClickListener {
-                            val context = requireContext()
-                            val pm = context.packageManager
-                            val intent = pm.getLaunchIntentForPackage("androidx.health.connect")
-                            if (intent != null) startActivity(intent)
-                        }
+                        syncButton.visibility = View.GONE
                         troubleshootingLink.visibility = View.GONE
                     }
                     is SleepSyncManager.SyncResult.Failed -> {
