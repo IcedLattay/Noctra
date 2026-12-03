@@ -211,7 +211,23 @@
         <fragment
             android:id="@+id/healthSettingsFragment"
             android:name="com.noctra.app.ui.health.HealthSettingsFragment"
-            android:label="Health Settings" />
+            android:label="Health Settings">
+            <action
+                android:id="@+id/action_healthSettings_to_setupInstructions"
+                app:destination="@id/setupInstructionsFragment" />
+        </fragment>
+
+        <!-- Same destination id as in onboarding_graph; registered here so
+             Health Settings can open it outside the onboarding flow. -->
+        <fragment
+            android:id="@+id/setupInstructionsFragment"
+            android:name="com.noctra.app.ui.health.SetupInstructionsFragment"
+            android:label="Setup Instructions">
+            <argument
+                android:name="settingsMode"
+                app:argType="boolean"
+                android:defaultValue="false" />
+        </fragment>
 
         <fragment
             android:id="@+id/routineStartFragment"

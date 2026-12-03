@@ -16,7 +16,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.noctra.app.R
+import com.noctra.app.domain.routine.ActivityDurationOptions
+import com.noctra.app.domain.routine.QuickRoutine
 import com.noctra.app.ui.routine.RoutineViewModel
 import kotlinx.coroutines.launch
 
@@ -27,7 +30,7 @@ import kotlinx.coroutines.launch
  *   - Loading    → (skeleton, optional)
  *   - NoRoutine  → empty state, prompts onboarding completion
  *   - BeforeWindow → activity list + "Edit Routine" button + window hint
- *   - InWindow   → activity list + "Begin Routine" button
+ *   - InWindow   → activity list + "Begin Routine" and "Quick Routine" (FR-1.4) buttons
  *   - Resumable  → activity list + "Resume Routine" button — NEW, Flag 26
  *   - Completed  → "Routine Complete!" celebration card
  *
@@ -48,6 +51,7 @@ class RoutineHomeFragment : Fragment() {
     private lateinit var tvStreakCount: TextView
     private lateinit var cardsContainer: LinearLayout
     private lateinit var btnBeginRoutine: Button
+    private lateinit var btnQuickRoutine: Button
     private lateinit var btnEditRoutine: Button
     private lateinit var btnResumeRoutine: Button
     private lateinit var layoutCompleted: LinearLayout
@@ -86,6 +90,7 @@ class RoutineHomeFragment : Fragment() {
         tvStreakCount     = view.findViewById(R.id.tv_streak_count)
         cardsContainer  = view.findViewById(R.id.cards_container)
         btnBeginRoutine   = view.findViewById(R.id.btn_begin_routine)
+        btnQuickRoutine   = view.findViewById(R.id.btn_quick_routine)
         btnEditRoutine    = view.findViewById(R.id.btn_edit_routine)
         btnResumeRoutine  = view.findViewById(R.id.btn_resume_routine)
         layoutCompleted   = view.findViewById(R.id.layout_completed_state)
@@ -146,9 +151,11 @@ class RoutineHomeFragment : Fragment() {
             layoutCompleted.visibility = View.GONE
             layoutNoRoutine.visibility = View.GONE
             btnBeginRoutine.visibility = View.GONE
+            btnQuickRoutine.visibility = View.GONE
             btnEditRoutine.visibility = View.GONE
             cardsContainer.visibility = View.GONE
             tvWindowHint.visibility = View.GONE
+            quickSheet?.dismiss()
             setupRetryButton()
             return
         } else {
@@ -162,8 +169,11 @@ class RoutineHomeFragment : Fragment() {
         layoutCompleted.visibility = View.GONE
         layoutNoRoutine.visibility = View.GONE
         btnBeginRoutine.visibility = View.GONE
+        btnQuickRoutine.visibility = View.GONE
         btnEditRoutine.visibility = View.GONE
         btnResumeRoutine.visibility = View.GONE
+        // The Quick sheet belongs to the in-window state only (FR-1.4).
+        if (state !is RoutineHomeViewModel.RoutineHomeState.InWindow) quickSheet?.dismiss()
         cardsContainer.visibility = View.GONE
         tvWindowHint.visibility = View.GONE
 
@@ -209,6 +219,11 @@ class RoutineHomeFragment : Fragment() {
                         R.id.action_routineHomeFragment_to_routineStartFragment
                     )
                 }
+
+                // FR-1.4: Quick Routine — shows what will run first; nothing
+                // starts until the sheet's Start.
+                btnQuickRoutine.visibility = View.VISIBLE
+                btnQuickRoutine.setOnClickListener { showQuickSheet(state) }
             }
 
             is RoutineHomeViewModel.RoutineHomeState.Resumable -> {
@@ -318,6 +333,67 @@ class RoutineHomeFragment : Fragment() {
             }
             cardsContainer.addView(card)
         }
+    }
+
+    // ─── Quick Routine (FR-1.4) ──────────────────────────────────────────────
+
+    private var quickSheet: BottomSheetDialog? = null
+
+    /**
+     * The Quick Routine confirmation sheet: every saved activity, in order, at its
+     * shortest option, and the total. The rows and the total come from
+     * QuickRoutine.stepsFor — the same function setupSession runs — so what is
+     * shown is exactly what runs. Start sets up the Quick session and goes to the
+     * normal start screen, the same as Begin. Cancel (or swiping the sheet away)
+     * starts nothing. The app is portrait-only, so a plain dialog owned by this
+     * fragment is enough.
+     */
+    private fun showQuickSheet(state: RoutineHomeViewModel.RoutineHomeState.InWindow) {
+        if (quickSheet?.isShowing == true) return
+        val steps = QuickRoutine.stepsFor(state.activities, quick = true)
+
+        val sheetView = layoutInflater.inflate(R.layout.bottom_sheet_quick_routine, null)
+        sheetView.findViewById<TextView>(R.id.tv_quick_subtitle).text =
+            "${steps.size} ${if (steps.size == 1) "activity" else "activities"} ready to start"
+        val rows = sheetView.findViewById<LinearLayout>(R.id.ll_quick_rows)
+        steps.forEachIndexed { index, activity ->
+            val row = layoutInflater.inflate(R.layout.item_quick_routine_row, rows, false)
+            row.findViewById<TextView>(R.id.tv_quick_row_number).text = "${index + 1}"
+            row.findViewById<TextView>(R.id.tv_quick_row_label).text = activity.label
+            row.findViewById<TextView>(R.id.tv_quick_row_minutes).text =
+                "${ActivityDurationOptions.displayMinutes(activity.durationSeconds)} min"
+            rows.addView(row)
+        }
+        // Activity time only, rounded up — the same rule as every routine total.
+        sheetView.findViewById<TextView>(R.id.tv_quick_total).text =
+            "${QuickRoutine.totalMinutes(steps)} min"
+
+        val dialog = BottomSheetDialog(requireContext())
+        dialog.setContentView(sheetView)
+        sheetView.findViewById<Button>(R.id.btn_quick_cancel).setOnClickListener {
+            dialog.dismiss()
+        }
+        sheetView.findViewById<Button>(R.id.btn_quick_start).setOnClickListener {
+            dialog.dismiss()
+            routineViewModel.setupSession(
+                activities      = state.activities, // the saved steps; setupSession shortens them
+                routineConfigId = homeViewModel.activeRoutineConfigId ?: "",
+                currentStreak   = state.currentStreak,
+                quickMode       = true
+            )
+            findNavController().navigate(
+                R.id.action_routineHomeFragment_to_routineStartFragment
+            )
+        }
+        dialog.setOnDismissListener { if (quickSheet === dialog) quickSheet = null }
+        quickSheet = dialog
+        dialog.show()
+    }
+
+    override fun onDestroyView() {
+        quickSheet?.dismiss()
+        quickSheet = null
+        super.onDestroyView()
     }
 
     private fun navigateToEditRoutine() {

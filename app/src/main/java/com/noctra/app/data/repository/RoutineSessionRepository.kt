@@ -7,7 +7,11 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -29,20 +33,27 @@ class RoutineSessionRepository {
 
     // ─── Session Lifecycle ───────────────────────────────────────────────────
 
+    /**
+     * Inserts tonight's PENDING row. [quickMode] true (FR-1.4) also marks the row
+     * quick_mode = TRUE; a normal start sends exactly the same row as before
+     * Quick existed, so it carries no marker (quick_mode stays NULL).
+     */
     suspend fun startSession(
         userId: String,
         routineConfigId: String,
         sessionDate: String,
-        startTimestamp: String
+        startTimestamp: String,
+        quickMode: Boolean = false
     ): RoutineSession {
         return try {
             client
                 .from("routine_sessions")
-                .insert(NewSessionInsert(
+                .insert(startRow(
                     userId = userId,
                     routineConfigId = routineConfigId,
                     sessionDate = sessionDate,
-                    startTimestamp = startTimestamp
+                    startTimestamp = startTimestamp,
+                    quickMode = quickMode
                 )) {
                     select()
                 }
@@ -468,6 +479,44 @@ class RoutineSessionRepository {
         } catch (e: SocketTimeoutException) {
             Log.e(tag, "Timeout finalizing old pending sessions", e)
             throw e
+        }
+    }
+
+    companion object {
+        /** Same settings as the app's Supabase client (SupabaseClient), so the row matches what it sends. */
+        private val rowJson = Json {
+            encodeDefaults = true
+            explicitNulls = true
+            ignoreUnknownKeys = true
+        }
+
+        /**
+         * The routine_sessions row startSession inserts. Pure, so it is unit tested.
+         *
+         * A normal start is the same five keys as before Quick existed (user_id,
+         * routine_config_id, session_date, start_timestamp, status PENDING). A Quick
+         * start (FR-1.4) adds "quick_mode": true. The key is left out — not sent as
+         * null — for a normal start, so normal sessions carry no marker and still
+         * insert on a database that has no quick_mode column.
+         */
+        internal fun startRow(
+            userId: String,
+            routineConfigId: String,
+            sessionDate: String,
+            startTimestamp: String,
+            quickMode: Boolean
+        ): JsonObject {
+            val normal = rowJson.encodeToJsonElement(
+                NewSessionInsert.serializer(),
+                NewSessionInsert(
+                    userId = userId,
+                    routineConfigId = routineConfigId,
+                    sessionDate = sessionDate,
+                    startTimestamp = startTimestamp
+                )
+            ).jsonObject
+            if (!quickMode) return normal
+            return JsonObject(normal + ("quick_mode" to JsonPrimitive(true)))
         }
     }
 

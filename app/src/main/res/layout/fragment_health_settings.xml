@@ -436,6 +436,24 @@
                 app:backgroundTint="@color/completion_grey"
                 app:cornerRadius="12dp" />
 
+            <!-- Setup instructions entry point (FR-5.2) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_view_setup_instructions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="View setup instructions"
+                android:textColor="@color/black"
+                android:textSize="14sp"
+                android:textAllCaps="false"
+                android:letterSpacing="0"
+                android:paddingVertical="14dp"
+                app:icon="@drawable/ic_external_link"
+                app:iconTint="@color/black"
+                app:iconPadding="10dp"
+                app:backgroundTint="@color/completion_grey"
+                app:cornerRadius="12dp" />
+
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

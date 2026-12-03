@@ -417,3 +417,40 @@ CREATE POLICY "al_select" ON app_log FOR SELECT USING (auth.uid()::text = user_i
 DROP TABLE IF EXISTS monthly_reports;
 ALTER TABLE user_profiles DROP COLUMN IF EXISTS health_connect_granted;
 ALTER TABLE user_profiles DROP COLUMN IF EXISTS hr_baseline_bpm;
+
+
+-- ============================================================
+-- MIGRATION 12: quick_mode marker on routine_sessions (FR-1.4)
+-- ============================================================
+-- What this does:
+--   1. Adds quick_mode BOOLEAN to routine_sessions — nullable, no
+--      default, no backfill.
+--        TRUE = the session was started with Quick Routine
+--        NULL = a normal session (no marker)
+--      Existing rows stay NULL: they all predate Quick Routine.
+--   2. Reloads the PostgREST schema cache so the app can write the
+--      new column straight away.
+--
+-- Why:
+--   Quick Routine runs every saved activity at its shortest option.
+--   The marker makes Quick usage measurable, e.g.
+--     SELECT count(*) FILTER (WHERE quick_mode) AS quick,
+--            count(*) FILTER (WHERE quick_mode IS NULL) AS normal
+--     FROM routine_sessions WHERE status = 'COMPLETED';
+--   The app sends quick_mode only for Quick starts; a normal start
+--   sends the same row as before, so it never carries the marker.
+--   Rewards, streak and the audit do not read this column.
+--
+-- Covered by the existing own-row RLS policies, no new policies
+-- needed. Run this BEFORE installing the build that has Quick
+-- Routine: on a database without the column, a Quick start's insert
+-- is rejected (normal starts are unaffected).
+-- This is the only database migration in the design refactor.
+-- ============================================================
+
+ALTER TABLE routine_sessions ADD COLUMN IF NOT EXISTS quick_mode BOOLEAN;
+
+COMMENT ON COLUMN routine_sessions.quick_mode IS
+  'TRUE = started with Quick Routine (FR-1.4). NULL = normal session (no marker).';
+
+NOTIFY pgrst, 'reload schema';

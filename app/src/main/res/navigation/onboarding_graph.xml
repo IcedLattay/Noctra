@@ -34,31 +34,30 @@
             android:id="@+id/action_routineSequencing_to_onboardingSummary"
             app:destination="@id/onboardingSummaryFragment" />
         <action
-            android:id="@+id/action_routineSequencing_to_healthEducation"
-            app:destination="@id/healthEducationFragment" />
-    </fragment>
-
-    <!-- Health flow inside onboarding (per spec: steps 4a/4b before the final step) -->
-    <fragment
-        android:id="@+id/healthEducationFragment"
-        android:name="com.noctra.app.ui.health.HealthEducationFragment"
-        android:label="Health Sync">
-        <action
-            android:id="@+id/action_healthEducation_to_healthGrant"
+            android:id="@+id/action_routineSequencing_to_healthGrant"
             app:destination="@id/healthGrantFragment" />
-        <!-- Skip = skip the health flow entirely, proceed to the summary -->
-        <action
-            android:id="@+id/action_healthEducation_to_onboardingSummary"
-            app:destination="@id/onboardingSummaryFragment" />
     </fragment>
 
     <fragment
         android:id="@+id/healthGrantFragment"
         android:name="com.noctra.app.ui.health.HealthGrantFragment"
         android:label="Grant Permissions">
-        <!-- Grant success or Skip-continue both advance to the summary -->
+        <!-- Grant result (granted, partial, or denied) advances to the setup instructions -->
         <action
-            android:id="@+id/action_healthGrant_to_onboardingSummary"
+            android:id="@+id/action_healthGrant_to_setupInstructions"
+            app:destination="@id/setupInstructionsFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/setupInstructionsFragment"
+        android:name="com.noctra.app.ui.health.SetupInstructionsFragment"
+        android:label="Setup Instructions">
+        <argument
+            android:name="settingsMode"
+            app:argType="boolean"
+            android:defaultValue="false" />
+        <action
+            android:id="@+id/action_setupInstructions_to_onboardingSummary"
             app:destination="@id/onboardingSummaryFragment" />
     </fragment>
 
