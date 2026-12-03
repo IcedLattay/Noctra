@@ -12,6 +12,7 @@ import com.noctra.app.data.model.SleepRecord
 import com.noctra.app.domain.usecase.HrBaselineUseCase
 import com.noctra.app.domain.usecase.SleepQualityProcessingUseCase
 import com.noctra.app.utils.HealthConnectPermissionHelper
+import com.noctra.app.utils.DebugSyncFault
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.Duration
@@ -135,6 +136,17 @@ class SleepSyncManager {
         logParentId: String? = null
     ): SyncResult {
         Log.d(TAG, "syncSessionDate called for $sessionDate")
+
+        // DEBUG-ONLY fault injection (FR-3.1 mockups 5/6). The flag is false in
+        // every normal run, so this never alters real behaviour; when the debug
+        // panel flips it, we return the same non-fatal Failed outcome a genuine
+        // error would, exercising the Failed/Retry UI without a real I/O fault.
+        if (DebugSyncFault.forceFailure) {
+            Log.w(TAG, "DebugSyncFault.forceFailure set — returning synthetic Failed")
+            return SyncResult.Failed(
+                IllegalStateException("Forced sync failure (debug toggle)")
+            )
+        }
 
         if (!isHealthConnectAvailable()) {
             Log.w(TAG, "Health Connect unavailable")

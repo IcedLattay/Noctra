@@ -1064,4 +1064,13 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
             }
         }
     }
+
+    override fun onToggleForceSyncFailure(enabled: Boolean) {
+        com.noctra.app.utils.DebugSyncFault.forceFailure = enabled
+        Toast.makeText(
+            this@MainActivity,
+            if (enabled) "Next sync will fail (debug)" else "Force-failure off",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
 }
