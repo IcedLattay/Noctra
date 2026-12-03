@@ -124,6 +124,36 @@ class CompanionViewModel(
         loadData(userId, null)
     }
 
+    // FR-3.1: manual re-sync from the morning recap's remedy button. One at
+    // a time — a second tap while a sync runs is a no-op, not a second sync.
+    private var syncInFlight = false
+
+    fun syncNow() {
+        val userId = lastUserId ?: return
+        if (syncInFlight) return
+        syncInFlight = true
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            try {
+                val result = sleepSyncManager.syncSessionDate(
+                    userId, java.time.LocalDate.now().minusDays(1))
+                val latest = sleepRecordRepository.getLatestSleepRecord(userId)
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        syncResult = result,
+                        lastSleepScore = latest?.compositeScore ?: it.lastSleepScore
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "syncNow failed", e)
+                _uiState.update { it.copy(isLoading = false) }
+            } finally {
+                syncInFlight = false
+            }
+        }
+    }
+
     // Source of truth for the morning-recap once-per-day guard. Read fresh
     // at decision time so no caller (retry, reconnect auto-reload) can
     // bypass it by passing a stale or null parameter.
@@ -288,15 +318,20 @@ class CompanionViewModel(
                     // pass null, which used to bypass this guard after a
                     // process kill and re-show the recap. Pref is truth.
                     val shownDate = readShownSleepDate()
-                    if (latestSleep != null &&
-                        latestSleep.sessionDate == recapSessionDate &&
+                    // FR-3.1: the recap must also carry the remedy when there
+                    // is NO record (Letter B mockups 3–9 are recap states) —
+                    // a sync that actually ran, with any outcome, is what
+                    // makes the recap worth showing.
+                    val hasRecapRecord = latestSleep != null &&
+                        latestSleep.sessionDate == recapSessionDate
+                    if ((hasRecapRecord || syncResult != null) &&
                         shownDate != recapSessionDate &&
                         morningPopupEmittedForDate != recapSessionDate
                     ) {
                         morningPopupEmittedForDate = recapSessionDate
                         // TEMP (XP economy): the emitted bonus IS the stored
                         // frozen amount — display and award can't disagree.
-                        _showMorningPopup.emit(Pair(latestSleep.compositeScore ?: 0, latestSleep.xpAccrued))
+                        _showMorningPopup.emit(Pair(latestSleep?.compositeScore ?: 0, latestSleep?.xpAccrued ?: 0))
                     }
                 }
             }
