@@ -214,11 +214,7 @@
             android:label="Health Settings">
             <action
                 android:id="@+id/action_healthSettings_to_setupInstructions"
-                app:destination="@id/setupInstructionsFragment">
-                <argument
-                    android:name="settingsMode"
-                    android:value="true" />
-            </action>
+                app:destination="@id/setupInstructionsFragment" />
         </fragment>
 
         <!-- Same destination id as in onboarding_graph; registered here so
