@@ -166,9 +166,10 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
     /**
      * Re-fetches everything for the current windows. Both windows are refetched
      * together so the insight and the charts always agree, even though their
-     * range controls are independent (§3).
+     * range controls are independent (§3). Public so fragments can trigger a
+     * manual sync refresh (FR-3.2).
      */
-    private fun refresh() {
+    public fun refresh() {
         viewModelScope.launch {
             val context = getApplication<Application>()
             val userId = UserSession.getUserId(context) ?: return@launch

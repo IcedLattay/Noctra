@@ -66,16 +66,9 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
         val trendChart = view.findViewById<SleepTrendChartView>(R.id.chart_trend)
         val trendPlaceholder = view.findViewById<TextView>(R.id.trend_placeholder)
 
-        // FR-3.1: sync-state line with remedy, shown on the Last Night panel
-        val syncStateLabel = TextView(requireContext())
-        syncStateLabel.textSize = 13f
-        syncStateLabel.setPadding(4, 2, 4, 2)
-
+        // FR-3.1: sync-state card with remedy, shown on the Last Night panel
         val mainContent = view.findViewById<View>(R.id.mainContent)
         val noInternetView = view.findViewById<View>(R.id.noInternetView)
-
-        // Add sync-state label into the main content container
-        (mainContent as? ViewGroup)?.addView(syncStateLabel)
 
 
         // Detail block navigation — ±1 day per tap (§3 small steps)
@@ -227,38 +220,110 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
                     lastNightLabel.setTextColor(black)
                 }
 
-                // ─── FR-3.1: sync-state line with remedy on Last Night panel ─────
+                // ─── FR-3.1: sync-state card with remedy on Last Night panel ─────
                 val syncResult = state.syncResult
+                val accent = ContextCompat.getColor(requireContext(), R.color.analytics_score)
+                val muted = ContextCompat.getColor(requireContext(), R.color.analytics_muted)
+
+                // Build the sync-state card container
+                val syncCard = android.widget.LinearLayout(requireContext())
+                syncCard.orientation = android.widget.LinearLayout.VERTICAL
+                syncCard.layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                syncCard.setPadding(16, 12, 16, 12)
+                syncCard.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.analytics_card_bg))
+
+                val syncMessage = android.widget.TextView(requireContext())
+                syncMessage.textSize = 13f
+                syncMessage.layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                syncCard.addView(syncMessage)
+
+                val syncButton = androidx.appcompat.widget.AppCompatButton(requireContext())
+                syncButton.layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                syncButton.setTextColor(android.graphics.Color.WHITE)
+                syncButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(accent))
+                syncButton.setPadding(20, 8, 20, 8)
+                syncButton.textSize = 13f
+                syncCard.addView(syncButton)
+
+                // Add the card into the main content area, right after the Last Night panel
+                (mainContent as? android.view.ViewGroup)?.addView(syncCard)
+
                 when (syncResult) {
                     is SleepSyncManager.SyncResult.Synced -> {
-                        syncStateLabel.visibility = View.VISIBLE
-                        syncStateLabel.text = "Synced at ${syncResult.record.sessionDate}"
-                        syncStateLabel.setTextColor(ContextCompat.getColor(requireContext(), R.color.analytics_score))
+                        syncCard.visibility = View.VISIBLE
+                        syncMessage.text = "Synced at ${syncResult.record.sessionDate}"
+                        syncMessage.setTextColor(accent)
+                        syncButton.text = "Sync"
+                        syncButton.visibility = View.VISIBLE
+                        syncButton.setOnClickListener {
+                            // FR-3.2 will wire this up; for now, trigger a manual sync via the ViewModel
+                            viewModel.refresh()
+                        }
                     }
                     SleepSyncManager.SyncResult.NoData -> {
-                        syncStateLabel.visibility = View.VISIBLE
-                        syncStateLabel.text = "No sleep data found for last night. Sleep score and XP aren't available yet. Open Gadgetbridge to sync."
-                        syncStateLabel.setTextColor(ContextCompat.getColor(requireContext(), R.color.analytics_muted))
+                        syncCard.visibility = View.VISIBLE
+                        syncMessage.text = "No sleep data found for last night. Sleep score and XP aren't available yet. Open Gadgetbridge to sync."
+                        syncMessage.setTextColor(muted)
+                        syncButton.text = "Sync"
+                        syncButton.visibility = View.VISIBLE
+                        syncButton.setOnClickListener {
+                            viewModel.refresh()
+                        }
                     }
                     SleepSyncManager.SyncResult.PermissionDenied -> {
-                        syncStateLabel.visibility = View.VISIBLE
-                        syncStateLabel.text = "Open Health Connect settings to grant sleep access."
-                        syncStateLabel.setTextColor(ContextCompat.getColor(requireContext(), R.color.analytics_muted))
+                        syncCard.visibility = View.VISIBLE
+                        syncMessage.text = "Open Health Connect settings to grant sleep access."
+                        syncMessage.setTextColor(muted)
+                        syncButton.text = "Open Health Connect Settings"
+                        syncButton.visibility = View.VISIBLE
+                        syncButton.setOnClickListener {
+                            // Open Health Connect system settings
+                            val intent = android.content.Intent(androidx.health.connect.client.HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+                            startActivity(intent)
+                        }
                     }
                     SleepSyncManager.SyncResult.HealthConnectUnavailable -> {
-                        syncStateLabel.visibility = View.VISIBLE
-                        syncStateLabel.text = "Install Health Connect to enable sleep tracking."
-                        syncStateLabel.setTextColor(ContextCompat.getColor(requireContext(), R.color.analytics_muted))
+                        syncCard.visibility = View.VISIBLE
+                        syncMessage.text = "Install Health Connect to enable sleep tracking."
+                        syncMessage.setTextColor(muted)
+                        syncButton.text = "Install Health Connect"
+                        syncButton.visibility = View.VISIBLE
+                        syncButton.setOnClickListener {
+                            // Open Play Store listing for Health Connect module
+                            val context = requireContext()
+                            val pm = context.packageManager
+                            val intent = pm.getLaunchIntentForPackage("androidx.health.connect")
+                            if (intent != null) startActivity(intent)
+                        }
                     }
                     is SleepSyncManager.SyncResult.Failed -> {
-                        syncStateLabel.visibility = View.VISIBLE
-                        syncStateLabel.text = "Sync failed. Tap Retry."
-                        syncStateLabel.setTextColor(ContextCompat.getColor(requireContext(), R.color.analytics_muted))
+                        syncCard.visibility = View.VISIBLE
+                        syncMessage.text = "Sync failed."
+                        syncMessage.setTextColor(muted)
+                        syncButton.text = "Retry"
+                        syncButton.visibility = View.VISIBLE
+                        syncButton.setOnClickListener {
+                            viewModel.refresh()
+                        }
                     }
                     null -> {
-                        syncStateLabel.visibility = View.VISIBLE
-                        syncStateLabel.text = "Not yet synced."
-                        syncStateLabel.setTextColor(ContextCompat.getColor(requireContext(), R.color.analytics_muted))
+                        syncCard.visibility = View.VISIBLE
+                        syncMessage.text = "Not yet synced."
+                        syncMessage.setTextColor(muted)
+                        syncButton.text = "Sync"
+                        syncButton.visibility = View.VISIBLE
+                        syncButton.setOnClickListener {
+                            viewModel.refresh()
+                        }
                     }
                 }
 
