@@ -272,7 +272,7 @@ class RoutineSequencingFragment : Fragment() {
                     viewModel.updateStep(userId, 3)
                     viewModel.saveDraft(userId)
                 }
-                findNavController().navigate(R.id.action_routineSequencing_to_healthEducation)
+                findNavController().navigate(R.id.action_routineSequencing_to_healthGrant)
             }
         }
 

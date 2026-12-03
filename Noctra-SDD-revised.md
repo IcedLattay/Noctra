@@ -342,8 +342,8 @@ nav_graph.xml
 >>>> BedtimeConfigFragment ← Graph start destination
 >>>> ActivityLibraryFragment
 >>>> RoutineSequencingFragment
->>>> HealthEducationFragment ← Skip action advances straight to OnboardingSummaryFragment
->>>> HealthGrantFragment ← Grant success and skip both advance to OnboardingSummaryFragment
+>>>> HealthGrantFragment ← Grant result advances to SetupInstructionsFragment
+>>>> SetupInstructionsFragment ← Continue records step 5 and advances to OnboardingSummaryFragment
 >>>> OnboardingSummaryFragment
 >> main_graph (nested) ← Start destination if fully onboarded
 >>>> CompanionFragment ← Bottom nav tab: Companion (start destination of main_graph)
@@ -362,7 +362,7 @@ nav_graph.xml
 >>>> SettingsFragment ← Launched from CompanionFragment or UserProfileFragment
 >>>> HealthSettingsFragment ← Launched from SettingsFragment
 
-The start destination of nav_graph.xml is determined at runtime by MainActivity. After awaiting Supabase session initialization, MainActivity inflates the graph and selects the entry point: if there is no session, navigation begins at auth_graph; if the session exists but onboarding is incomplete, navigation begins at onboarding_graph with its internal start destination remapped to the user's stored onboarding_step (1 → ActivityLibrary, 2 → RoutineSequencing, 3 → HealthEducation, 4 → HealthGrant, 5 → OnboardingSummary, otherwise BedtimeConfig), allowing a partially completed flow to resume exactly where it stopped. If fully onboarded, navigation begins at CompanionFragment within main_graph, and MainActivity additionally requests notification permission if needed, reschedules the wind-down alarm, and schedules the update check (Section 2.7).
+The start destination of nav_graph.xml is determined at runtime by MainActivity. After awaiting Supabase session initialization, MainActivity inflates the graph and selects the entry point: if there is no session, navigation begins at auth_graph; if the session exists but onboarding is incomplete, navigation begins at onboarding_graph with its internal start destination remapped to the user's stored onboarding_step (1 → ActivityLibrary, 2 → RoutineSequencing, 3 → HealthGrant, 4 → SetupInstructions, 5 → OnboardingSummary, otherwise BedtimeConfig), allowing a partially completed flow to resume exactly where it stopped. If fully onboarded, navigation begins at CompanionFragment within main_graph, and MainActivity additionally requests notification permission if needed, reschedules the wind-down alarm, and schedules the update check (Section 2.7).
 
 The bottom navigation bar is visible only when the current destination is one of the four main tab roots (CompanionFragment, RoutineHomeFragment, AnalyticsDashboardFragment, UserProfileFragment). For all other destinations (including RoutineStartFragment, the activity fragments, LeaderboardFragment, SocialFragment, FriendRequestsFragment, SettingsFragment, and the edit-mode routine screens) the bottom bar is hidden. This is managed in MainActivity by observing the Navigation Component's currentBackStackEntry and checking the destination ID against a defined set of top-level destination IDs. In addition, an OnBackPressedCallback is enabled only on routine-locked destinations (the activity steps, the Time's Up transition, and the completion overlay), blocking system back navigation so a routine in progress cannot be exited inadvertently.
 
@@ -1512,7 +1512,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - RoutineSequencingFragment
 
-    - Third onboarding step, and the second screen of the Edit Routine flow. Renders the ordered activities in a vertical RecyclerView: step number, label, duration, and illustration per row, with move up and move down chevron buttons and a long-press drag gesture (ItemTouchHelper) for reordering. Every reorder calls OnboardingViewModel.reorderActivities; the ViewModel flow re-submits the list so DiffUtil animates the move, and the drag is clamped to stay inside the list. Tapping a row's duration opens a single-choice picker that lists only that activity's own duration options (from ActivityDurationOptions), for example "Standard · 10 cycles (3 min)"; there is no free-text or number input. The picked option goes to OnboardingViewModel.setDuration, and the row and the total update at once. The total routine duration is displayed below the list. Confirm is enabled whenever the list holds one to three activities (it is disabled only if every activity has been removed). The Confirm button behaves by mode: in onboarding it records step 3 and the draft, then navigates to the Health Connect education screen; in edit mode it invokes OnboardingViewModel.saveEditedRoutine, ignores further taps while saving, shows a toast on failure, and on success stores the new total in the local notification cache, re-registers the wind-down alarm so it moves to target bedtime minus the new total, and pops back to RoutineHomeFragment, which re-reads the saved routine on resume. Preview mode hides Confirm and loads the active routine read-only.
+    - Third onboarding step, and the second screen of the Edit Routine flow. Renders the ordered activities in a vertical RecyclerView: step number, label, duration, and illustration per row, with move up and move down chevron buttons and a long-press drag gesture (ItemTouchHelper) for reordering. Every reorder calls OnboardingViewModel.reorderActivities; the ViewModel flow re-submits the list so DiffUtil animates the move, and the drag is clamped to stay inside the list. Tapping a row's duration opens a single-choice picker that lists only that activity's own duration options (from ActivityDurationOptions), for example "Standard · 10 cycles (3 min)"; there is no free-text or number input. The picked option goes to OnboardingViewModel.setDuration, and the row and the total update at once. The total routine duration is displayed below the list. Confirm is enabled whenever the list holds one to three activities (it is disabled only if every activity has been removed). The Confirm button behaves by mode: in onboarding it records step 3 and the draft, then navigates to the Grant Permissions screen; in edit mode it invokes OnboardingViewModel.saveEditedRoutine, ignores further taps while saving, shows a toast on failure, and on success stores the new total in the local notification cache, re-registers the wind-down alarm so it moves to target bedtime minus the new total, and pops back to RoutineHomeFragment, which re-reads the saved routine on resume. Preview mode hides Confirm and loads the active routine read-only.
 
     - Type: Fragment (Kotlin), RecyclerView with ItemTouchHelper
 
@@ -1524,13 +1524,13 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - SetupInstructionsFragment
 
-    - Generic setup instruction screen (FR-5.2): one static step list for every user with no brand branching — three Gadgetbridge steps (install via F-Droid, pair your watch, turn on the Health Connect export) — shown after the health permission grant. The screen offers only a Continue button: no skip control on it and no watch-brand picker. Continue records onboarding step 5 through OnboardingViewModel.updateStep. NOTE (FR-5.2 part 2): navigation wiring into onboarding_graph, the stored-step remap, and retiring HealthEducationFragment (with SkipHealthBottomSheet) are not reflected here yet — the existing descriptions of the surrounding flow remain unchanged until then.
+    - Generic setup instruction screen (FR-5.2): one static step list for every user with no brand branching — three Gadgetbridge steps (install via F-Droid, pair your watch, turn on the Health Connect export) — shown after the health permission grant. The screen offers only a Continue button: no skip control on it and no watch-brand picker. It is registered in onboarding_graph, where Continue records onboarding step 5 through OnboardingViewModel.updateStep and opens the summary, and in nav_graph, where Health Settings opens it in settings mode: Continue then only returns to Settings and records no step. HealthEducationFragment and SkipHealthBottomSheet were retired in FR-5.2 part 2.
 
     - Type: Fragment (Kotlin)
 
   - OnboardingSummaryFragment
 
-    - The final onboarding screen, reached from the health permission steps. Shows the formatted target bedtime, the total routine duration, up to three activity rows with each step's chosen duration (or its library default when none was picked), and live Health Connect status badges for sleep, heart rate, and stages reading Granted or Not Granted (refreshed on every resume). The primary button runs the save sequence: persist the target bedtime, insert a new active routine_configurations row, refresh the local notification settings cache with the new bedtime and routine duration, mark onboarding complete (sets onboarding_completed, onboarding_step 5, and onboarding_completed_at), write the onboarding_complete entry to the admin log, seed the reward-ledger audit anchor at the day before the onboarding day (best effort), clear the onboarding draft, and schedule the first wind-down notification. It then requests the POST_NOTIFICATIONS permission and, on Android 12 and above, the exact-alarm permission, and relaunches MainActivity with a cleared task so the app re-runs its cold-start routing into the main flow (nested navigation graphs cannot navigate across to each other). On failure the button re-enables with a snackbar message so the user can retry.
+    - The final onboarding screen, reached from the setup instructions screen. Shows the formatted target bedtime, the total routine duration, up to three activity rows with each step's chosen duration (or its library default when none was picked), and live Health Connect status badges for sleep, heart rate, and stages reading Granted or Not Granted (refreshed on every resume). The primary button runs the save sequence: persist the target bedtime, insert a new active routine_configurations row, refresh the local notification settings cache with the new bedtime and routine duration, mark onboarding complete (sets onboarding_completed, onboarding_step 5, and onboarding_completed_at), write the onboarding_complete entry to the admin log, seed the reward-ledger audit anchor at the day before the onboarding day (best effort), clear the onboarding draft, and schedule the first wind-down notification. It then requests the POST_NOTIFICATIONS permission and, on Android 12 and above, the exact-alarm permission, and relaunches MainActivity with a cleared task so the app re-runs its cold-start routing into the main flow (nested navigation graphs cannot navigate across to each other). On failure the button re-enables with a snackbar message so the user can retry.
 
     - Type: Fragment (Kotlin)
 
@@ -1591,7 +1591,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
     Summary: The transaction spans the single navigation host, five onboarding screens, two RecyclerView list adapters, and the bedtime picker sheet in the interface layer, over the nav-graph-scoped OnboardingViewModel that holds the target bedtime, the activity selection, and the ordered routine. OnboardingViewModel persists onboarding steps and drafts through UserProfileRepository and saves edited routines through RoutineRepository; the screens also reach the repositories directly for the library load, the edit preload, and the final save sequence. That sequence additionally refreshes NotificationPreferences, writes the onboarding_complete feed row through AppLogRepository, seeds the RewardLedgerRepository audit anchor, and schedules the first wind-down notification through WindDownNotificationScheduler, while HealthConnectPermissionHelper supplies the summary's permission badges. MainActivity hosts the graph and receives the cleared-task relaunch that re-runs cold-start routing into the main flow.
 
-    Boxes list the stereotype, the attributes a diagram should show, and the methods the flows below call. Relationships use standard UML notation: a filled diamond at the owner end for composition, a solid line with an open arrowhead for association, and a dashed line with an open arrowhead for dependency; every arrow is labelled with its relationship. The health education and grant screens navigated to from the arrange and summary steps belong to Section 1.3, the activity info dialog opened from the cards belongs to Section 2.1, and MainActivity's deep-link handling, permission requests, and update scheduling belong to Sections 1.1, 2.6, and 2.7.
+    Boxes list the stereotype, the attributes a diagram should show, and the methods the flows below call. Relationships use standard UML notation: a filled diamond at the owner end for composition, a solid line with an open arrowhead for association, and a dashed line with an open arrowhead for dependency; every arrow is labelled with its relationship. The health grant screen navigated to from the arrange step and the setup instructions screen that follows it belong to Section 1.3, the activity info dialog opened from the cards belongs to Section 2.1, and MainActivity's deep-link handling, permission requests, and update scheduling belong to Sections 1.1, 2.6, and 2.7.
 
     Classes:
 
@@ -1676,7 +1676,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<Fragment>>`
 
-      Role: Third onboarding step and second Edit Routine screen. Renders the ordered list through RoutineSequencingAdapter, shows the total routine duration, and sends every chevron or drag move through moveItem into reorderActivities. A tap on a row's duration opens showDurationPicker, which lists only that activity's options and passes the pick to setDuration. Confirm is enabled for one to three activities. Confirm behaves by mode: onboarding records step 3 and the draft and navigates to the Health Connect education screen; edit mode invokes saveEditedRoutine, ignoring further taps while Saving; on Saved it calls refreshWindDownAlarm (new total into the notification cache, then the wind-down alarm re-registered) and pops back to Routine Home; on Error it shows a toast; preview mode loads the active routine read-only and hides Confirm.
+      Role: Third onboarding step and second Edit Routine screen. Renders the ordered list through RoutineSequencingAdapter, shows the total routine duration, and sends every chevron or drag move through moveItem into reorderActivities. A tap on a row's duration opens showDurationPicker, which lists only that activity's options and passes the pick to setDuration. Confirm is enabled for one to three activities. Confirm behaves by mode: onboarding records step 3 and the draft and navigates to the Grant Permissions screen; edit mode invokes saveEditedRoutine, ignoring further taps while Saving; on Saved it calls refreshWindDownAlarm (new total into the notification cache, then the wind-down alarm re-registered) and pops back to Routine Home; on Error it shows a toast; preview mode loads the active routine read-only and hides Confirm.
 
       Methods:
 
@@ -1710,7 +1710,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<Fragment>>`
 
-      Role: Final onboarding screen, reached from the health permission steps. populateSummary renders the bedtime, total duration, and up to three activity rows; loadHealthStatus refreshes the three Health Connect badges on every resume. saveAndFinish runs the save sequence in order: persist the target bedtime, insert the routine configuration, refresh the local notification cache, mark onboarding complete, write the admin log entry, seed the audit anchor, clear the draft, and schedule the first wind-down notification; it then requests the notification and exact-alarm permissions and relaunches MainActivity. On failure the button re-enables with a snackbar.
+      Role: Final onboarding screen, reached from the setup instructions screen. populateSummary renders the bedtime, total duration, and up to three activity rows; loadHealthStatus refreshes the three Health Connect badges on every resume. saveAndFinish runs the save sequence in order: persist the target bedtime, insert the routine configuration, refresh the local notification cache, mark onboarding complete, write the admin log entry, seed the audit anchor, clear the draft, and schedule the first wind-down notification; it then requests the notification and exact-alarm permissions and relaunches MainActivity. On failure the button re-enables with a snackbar.
 
       Methods:
 
@@ -1932,7 +1932,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       - `from("activity_library")`, `from("routine_configurations")`, `from("user_profiles")`, `from("app_log")`, `from("reward_ledger")`, `select()`, `insert()`, `update()`
 
-    Not included: ActivityInfoDialogFragment, opened from the cards' info buttons, belongs to Section 2.1; the Health Connect education and grant screens that follow this flow belong to Section 1.3; UserSession and AuthErrorMapper supply the user id and the failure snackbar text at incidental call sites.
+    Not included: ActivityInfoDialogFragment, opened from the cards' info buttons, belongs to Section 2.1; the Grant Permissions screen and the setup instructions screen that follow this flow belong to Section 1.3; UserSession and AuthErrorMapper supply the user id and the failure snackbar text at incidental call sites.
 
     Relationships:
 
@@ -2020,11 +2020,11 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     10. User → RoutineSequencingFragment: tap Confirm, enabled when one to three activities are in the list.
     11. RoutineSequencingFragment → OnboardingViewModel: updateStep(userId, 3) and saveDraft(userId) record step 3 and the draft.
     12. OnboardingViewModel → UserProfileRepository: updateOnboardingStep(userId, 3) and saveDraft(userId, bedtime, activityIds) persist.
-    13. RoutineSequencingFragment → RoutineSequencingFragment: Confirm navigates to the Health Connect education screen, the first screen of Section 1.3.
+    13. RoutineSequencingFragment → RoutineSequencingFragment: Confirm navigates to the Grant Permissions screen (Section 1.3).
 
     Flow 4: Save and finish
 
-    1. User → OnboardingSummaryFragment: open You're All Set after the Health Connect steps of Section 1.3.
+    1. User → OnboardingSummaryFragment: open You're All Set from the setup instructions screen (Section 1.2).
     2. OnboardingSummaryFragment → OnboardingSummaryFragment: populateSummary() renders the formatted bedtime, the total duration, and the three activity rows.
     3. OnboardingSummaryFragment → HealthConnectPermissionHelper: loadHealthStatus() reads availability and granted permissions for the sleep, heart rate, and stages badges, refreshing them on every resume.
     4. User → OnboardingSummaryFragment: tap Start Using Noctra; saveAndFinish() disables the button and shows Saving...
@@ -2278,31 +2278,31 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
 <!-- UI Mockups -->
 
-  Mockup scope: Health Sync, Grant Permissions, skip sheet, Health Settings.
+  Mockup scope: Grant Permissions, Health Settings.
 
 - Front-end component(s)
   
   - HealthEducationFragment
     
-    - First health step, reached from the routine sequencing screen (or a cold-start resume at onboarding step 3). Explains what Health Connect access enables for sleep tracking. The Connect button records step 4 and navigates to HealthGrantFragment. The Skip button opens SkipHealthBottomSheet, whose Continue records step 5 and jumps straight to OnboardingSummaryFragment, skipping the grant step entirely.
+    - Retired in FR-5.2 part 2: the screen was removed from onboarding_graph and its file deleted. Its numbered setup steps moved to SetupInstructionsFragment (Section 1.2) and its ongoing daily habits to the summary's Daily-habits card (FR-5.6); onboarding now goes from Arrange Routine straight to HealthGrantFragment.
     
-    - Type: Fragment (Kotlin)
+    - Type: Fragment (Kotlin) — deleted
   
   - HealthGrantFragment
     
-    - Second health step. The Grant button behaves according to availability: when Health Connect is available it enters a loading state and launches the one-shot system permission request for the sleep session and heart rate read permissions; when the Health Connect module is missing (Android below 14) the button becomes an install action that opens the module's Play Store listing; when the device cannot run Health Connect at all the button is disabled with an unsupported message. The single permission result, whether full, partial, or denied, is treated as final for onboarding and advances immediately: step 5 is recorded and the flow continues to OnboardingSummaryFragment. If both permissions are already granted on entry, the screen auto-advances once. Skip opens the same confirmation sheet. Every resume logs availability diagnostics and restores the button to its normal state; the button stays enabled while loading so a stalled request can simply be re-opened.
+    - First health step, reached from the routine sequencing screen (or a cold-start resume at onboarding step 3). The Grant button behaves according to availability: when Health Connect is available it enters a loading state and launches the one-shot system permission request for the sleep session and heart rate read permissions; when the Health Connect module is missing (Android below 14) the button becomes an install action that opens the module's Play Store listing; when the device cannot run Health Connect at all the button is disabled with an unsupported message. The single permission result, whether full, partial, or denied, is treated as final for onboarding and advances immediately: step 4 is recorded and the flow continues to SetupInstructionsFragment. If both permissions are already granted on entry, the screen auto-advances once. There is no skip control. Every resume logs availability diagnostics and restores the button to its normal state; the button stays enabled while loading so a stalled request can simply be re-opened.
     
     - Type: Fragment (Kotlin)
   
   - SkipHealthBottomSheet
     
-    - Confirmation sheet shown by both health screens when the user chooses to skip. Go back dismisses the sheet; Continue dismisses it and invokes the caller's callback, advancing the flow without Health Connect.
+    - Deleted in FR-5.2 part 2 along with its layout: both callers were removed (HealthEducationFragment retired, the grant screen's skip control removed), so the sheet no longer exists rather than being left unused.
     
-    - Type: BottomSheetDialogFragment (Kotlin)
+    - Type: BottomSheetDialogFragment (Kotlin) — deleted
   
   - HealthSettingsFragment
     
-    - The post-onboarding permission management screen in main_graph, opened from Settings. Displays three live badges (sleep, heart rate, and sleep stages, the last mirroring the sleep permission) that read Granted or Not Granted from Health Connect on every resume, with all badges reading Not Granted when Health Connect is unavailable. A button opens the Health Connect system settings screen. The screen is read-only and never re-requests permissions itself, since Health Connect suppresses repeat prompts after denials and direct management is the prescribed route from that point on.
+    - The post-onboarding permission management screen in main_graph, opened from Settings. Displays three live badges (sleep, heart rate, and sleep stages, the last mirroring the sleep permission) that read Granted or Not Granted from Health Connect on every resume, with all badges reading Not Granted when Health Connect is unavailable. A button opens the Health Connect system settings screen, and a second button opens SetupInstructionsFragment in settings mode, where Continue only returns to this screen and records no onboarding step. The screen is read-only and never re-requests permissions itself, since Health Connect suppresses repeat prompts after denials and direct management is the prescribed route from that point on.
     
     - Type: Fragment (Kotlin)
 
@@ -2316,7 +2316,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - OnboardingViewModel (step updates within this transaction)
 
-    - The shared onboarding ViewModel from 1.2 is used here only to record onboarding_step 4 when the user proceeds from the education screen to the grant step, and 5 when the health flow is completed or skipped, keeping MainActivity's cold-start resume mapping in sync (a stored step of 3 resumes at the education screen, 4 at the grant screen).
+    - The shared onboarding ViewModel from 1.2 is used here only to record onboarding_step 4 when the health grant flow completes (grant result or already-granted auto-advance), keeping MainActivity's cold-start resume mapping in sync (a stored step of 3 resumes at the grant screen, 4 at the setup instructions screen, which records 5 in Section 1.2).
 
     - Type: ViewModel (Kotlin), cross-reference 1.2
 
@@ -2324,9 +2324,9 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - Class Diagram
 
-    Summary: The transaction spans the host activity, two onboarding health steps, the shared skip sheet, and the post-onboarding Health Settings screen in the interface layer, with no ViewModel or table write of its own. The two onboarding steps record their progress through the OnboardingViewModel shared from Section 1.2, while both screens that need permission state invoke HealthConnectPermissionHelper, the single source of truth that also feeds the summary badges in Section 1.2 and the sleep sync pipeline in Section 3.1. The grant screen and the settings screen additionally reach the external Health Connect framework directly for the one-shot permission request, the existing grant set, and the system settings intent, and MainActivity hosts the screens and remaps the cold-start start destination from the stored onboarding step.
+    Summary: The transaction spans the host activity, the onboarding grant step, and the post-onboarding Health Settings screen in the interface layer, with no ViewModel or table write of its own. The grant step records its progress through the OnboardingViewModel shared from Section 1.2, while both screens that need permission state invoke HealthConnectPermissionHelper, the single source of truth that also feeds the summary badges in Section 1.2 and the sleep sync pipeline in Section 3.1. The grant screen and the settings screen additionally reach the external Health Connect framework directly for the one-shot permission request, the existing grant set, and the system settings intent, and MainActivity hosts the screens and remaps the cold-start start destination from the stored onboarding step.
 
-    Boxes list the stereotype, the attributes a diagram should show, and the methods the flows below call. Relationships use standard UML notation: a filled diamond at the owner end for composition, a solid line with an open arrowhead for association, and a dashed line with an open arrowhead for dependency; every arrow is labelled with its relationship. OnboardingSummaryFragment, which this flow hands off to, belongs to Section 1.2; the sleep sync pipeline sharing HealthConnectPermissionHelper belongs to Section 3.1; and MainActivity's auth routing, recovery deep links, and update scheduling belong to Sections 1.1, 2.6, and 2.7.
+    Boxes list the stereotype, the attributes a diagram should show, and the methods the flows below call. Relationships use standard UML notation: a filled diamond at the owner end for composition, a solid line with an open arrowhead for association, and a dashed line with an open arrowhead for dependency; every arrow is labelled with its relationship. SetupInstructionsFragment, which this flow hands off to, belongs to Section 1.2; the sleep sync pipeline sharing HealthConnectPermissionHelper belongs to Section 3.1; and MainActivity's auth routing, recovery deep links, and update scheduling belong to Sections 1.1, 2.6, and 2.7.
 
     Classes:
 
@@ -2334,7 +2334,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<Activity>>`
 
-      Role: Sole host activity. Hosts both navigation graphs, and its onboarding routing remaps the internal start destination from the stored onboarding_step on cold start, so a stored step of 3 lands on HealthEducationFragment and 4 on HealthGrantFragment.
+      Role: Sole host activity. Hosts both navigation graphs, and its onboarding routing remaps the internal start destination from the stored onboarding_step on cold start, so a stored step of 3 lands on HealthGrantFragment and 4 on SetupInstructionsFragment.
 
       Methods:
 
@@ -2345,19 +2345,17 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<Fragment>>`
 
-      Role: First health step, reached from the routine sequencing screen or a cold-start resume at onboarding step 3. The Connect button records step 4 and navigates to HealthGrantFragment; the Skip button opens SkipHealthBottomSheet, whose Continue records step 5 and jumps straight to OnboardingSummaryFragment. The screen explains Health Connect access and holds no permission state of its own.
+      Role: Retired in FR-5.2 part 2 — the class was deleted. Its numbered setup steps moved to SetupInstructionsFragment (Section 1.2) and its daily-habits content to the summary card (FR-5.6); onboarding now goes from Arrange Routine directly to HealthGrantFragment.
 
       Methods:
 
-      - `+ onViewCreated()`
-      - `- showSkipConfirmation()`
-      - `- saveStep(step: Int)`
+      - (class deleted in FR-5.2 part 2)
 
     - HealthGrantFragment
 
       Stereotype: `<<Fragment>>`
 
-      Role: Second health step. The Grant button gates on HealthConnectPermissionHelper: when Health Connect is available it enters a loading state and launches the one-shot permission request for sleep and heart rate, when the module is missing it opens the Play Store listing, and when the device is unsupported it stays disabled. The single result, full, partial, or denied, is treated as final and advances through advanceAfterHealthFlow, which records step 5 and navigates to OnboardingSummaryFragment. If both permissions are already granted on entry the screen auto-advances once; Skip opens the same sheet; every resume logs diagnostics and restores the button.
+      Role: First health step, reached from the routine sequencing screen or a cold-start resume at onboarding step 3. The Grant button gates on HealthConnectPermissionHelper: when Health Connect is available it enters a loading state and launches the one-shot permission request for sleep and heart rate, when the module is missing it opens the Play Store listing, and when the device is unsupported it stays disabled. The single result, full, partial, or denied, is treated as final and advances through advanceAfterHealthFlow, which records step 4 and navigates to SetupInstructionsFragment. If both permissions are already granted on entry the screen auto-advances once; there is no skip control; every resume logs diagnostics and restores the button.
 
       Attributes:
 
@@ -2371,22 +2369,21 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `- refreshUiState()`
       - `- launchPermissionRequest()`
       - `- handlePermissionResult(granted: Set<String>)`
-      - `- showSkipConfirmation()`
       - `- advanceAfterHealthFlow()`
 
     - SkipHealthBottomSheet
 
       Stereotype: `<<BottomSheetDialogFragment>>`
 
-      Role: Confirmation sheet shown by both health screens when the user chooses to skip. Go back just dismisses; Continue dismisses and then invokes the onContinue callback assigned by the caller, so the caller owns the advance decision.
+      Role: Deleted in FR-5.2 part 2 along with its layout — both of its callers were removed, so it no longer exists rather than being left unused.
 
       Attributes:
 
-      - `+ onContinue: (() -> Unit)?`
+      - (class deleted in FR-5.2 part 2)
 
       Methods:
 
-      - `+ onViewCreated()`
+      - (class deleted in FR-5.2 part 2)
 
     - HealthSettingsFragment
 
@@ -2427,7 +2424,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<ViewModel>>`
 
-      Role: The nav-graph-scoped onboarding ViewModel obtained through navGraphViewModels(R.id.nav_graph), shared with the screens of Section 1.2. This transaction only records progress through updateStep: 4 when the user proceeds from the education screen, 5 when the health flow completes or is skipped. The step write itself runs through UserProfileRepository under Section 1.2.
+      Role: The nav-graph-scoped onboarding ViewModel obtained through navGraphViewModels(R.id.nav_graph), shared with the screens of Section 1.2. This transaction only records progress through updateStep: 4 when the health grant flow completes. The step write itself runs through UserProfileRepository under Section 1.2.
 
       Methods:
 
@@ -2447,11 +2444,9 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
     Relationships:
 
-    - `MainActivity → each health fragment`: association (solid open arrow), hosts. The education and grant screens are onboarding_graph destinations inside the activity's NavHost; HealthSettings is a main_graph destination opened from Settings.
-    - `HealthEducationFragment → OnboardingViewModel`: dependency (dashed open arrow), records progress. saveStep invokes updateStep with 4 on Connect and 5 on skip through the shared navGraphViewModels(R.id.nav_graph) instance.
-    - `HealthGrantFragment → OnboardingViewModel`: dependency (dashed open arrow), records completion. advanceAfterHealthFlow invokes updateStep(userId, 5) after a grant result, a skip, or the already-granted auto-advance.
-    - `HealthEducationFragment → SkipHealthBottomSheet`: composition (filled diamond at HealthEducationFragment), opens. showSkipConfirmation assigns the onContinue callback that records step 5 and navigates to the summary.
-    - `HealthGrantFragment → SkipHealthBottomSheet`: composition (filled diamond at HealthGrantFragment), opens. Its onContinue callback invokes advanceAfterHealthFlow.
+    - `MainActivity → each health fragment`: association (solid open arrow), hosts. The grant screen is an onboarding_graph destination inside the activity's NavHost; HealthSettings is a main_graph destination opened from Settings.
+    - `HealthGrantFragment → OnboardingViewModel`: dependency (dashed open arrow), records completion. advanceAfterHealthFlow invokes updateStep(userId, 4) after a grant result or the already-granted auto-advance, then navigates to SetupInstructionsFragment.
+    - `HealthSettingsFragment → SetupInstructionsFragment`: association (solid open arrow), opens. The entry-point button navigates with settingsMode=true, where Continue only pops back.
     - `HealthGrantFragment → HealthConnectPermissionHelper`: dependency (dashed open arrow), invokes. Availability and install gating through isAvailable and needsInstall, the Play Store intent, the grant-set read, the membership checks, resume diagnostics, and the two permission constants.
     - `HealthSettingsFragment → HealthConnectPermissionHelper`: dependency (dashed open arrow), invokes. logDiagnostics, isAvailable, getGrantedPermissions, hasSleepPermission, and hasHeartRatePermission feed the three badges.
     - `HealthGrantFragment → Health Connect framework`: dependency (dashed open arrow), invokes. Launches the one-shot request through createRequestPermissionResultContract and reads the existing grant set through HealthConnectClient.getOrCreate.
@@ -2460,37 +2455,28 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - Sequence Diagram
 
-    Summary: Three flows cover this transaction: health sync, grant permissions, and health settings. Participants are listed in left-to-right order, and each flow draws only the subset its steps use. Solid arrows are calls, dashed arrows are returns; bracketed text marks a branch condition.
+    Summary: Two flows cover this transaction: grant permissions and health settings. (The former health-sync flow was removed in FR-5.2 part 2 when HealthEducationFragment was retired.) Participants are listed in left-to-right order, and each flow draws only the subset its steps use. Solid arrows are calls, dashed arrows are returns; bracketed text marks a branch condition.
 
-    Participants (left to right): User, HealthEducationFragment, HealthGrantFragment, SkipHealthBottomSheet, HealthSettingsFragment, OnboardingViewModel, HealthConnectPermissionHelper, Health Connect framework.
+    Participants (left to right): User, HealthGrantFragment, SetupInstructionsFragment, HealthSettingsFragment, OnboardingViewModel, HealthConnectPermissionHelper, Health Connect framework.
 
-    Flow 1: Health sync
+    Flow 1: Grant permissions
 
-    1. User → HealthEducationFragment: open Health Sync from Arrange Routine (Section 1.2) or a cold-start resume at stored onboarding step 3 (Section 1.1 Flow 1).
-    2. User → HealthEducationFragment: tap the Connect button.
-    3. HealthEducationFragment → OnboardingViewModel: saveStep(4) records step 4 through updateStep(userId, 4).
-    4. HealthEducationFragment → HealthGrantFragment: Connect then navigates to Grant Permissions.
-    Branch, skip: tap the Skip button; HealthEducationFragment opens SkipHealthBottomSheet through showSkipConfirmation(). Go back dismisses it, while Continue dismisses it and invokes onContinue, which records step 5 through updateStep(userId, 5) and navigates to You're All Set (Section 1.2).
-
-    Flow 2: Grant permissions
-
-    1. User → HealthGrantFragment: open Grant Permissions from the Connect button on Health Sync, or a cold-start resume at stored onboarding step 4 (Section 1.1 Flow 1).
+    1. User → HealthGrantFragment: open Grant Permissions from Arrange Routine (Section 1.2) or a cold-start resume at stored onboarding step 3 (Section 1.1 Flow 1).
     2. HealthGrantFragment → HealthConnectPermissionHelper: on entry, isAvailable(context) gates the check for permissions already granted.
     3. HealthGrantFragment → Health Connect framework: HealthConnectClient.getOrCreate(context) provides the client.
     4. HealthGrantFragment → HealthConnectPermissionHelper: getGrantedPermissions(client), hasSleepPermission(granted), and hasHeartRatePermission(granted) read the existing grant set.
-    Branch, both already granted: the entry check finds sleep and heart rate granted, so advanceAfterHealthFlow() records step 5 and navigates to You're All Set without showing a request (Section 1.2).
+    Branch, both already granted: the entry check finds sleep and heart rate granted, so advanceAfterHealthFlow() records step 4 and navigates to Setup Instructions without showing a request (Section 1.2).
     5. HealthGrantFragment → HealthConnectPermissionHelper: onResume runs refreshUiState(): logDiagnostics() writes the status line and the Grant button is restored from isAvailable() and needsInstall(), disabled when the device cannot run Health Connect.
     6. User → HealthGrantFragment: tap the Grant button.
     7. HealthGrantFragment → HealthConnectPermissionHelper: isAvailable(context) passes; setGrantLoading(true) dims the button to its opening state with a spinner while it stays tappable so a stalled request re-opens.
     Branch, module missing: the tap takes the needsInstall() path and startActivity(getInstallIntent()) opens the Health Connect module's Play Store listing.
-    Branch, skip: tap the Skip button; HealthGrantFragment opens SkipHealthBottomSheet through showSkipConfirmation(). Go back dismisses it, while Continue dismisses it and invokes onContinue, which runs advanceAfterHealthFlow().
     8. HealthGrantFragment → Health Connect framework: launchPermissionRequest() launches the one-shot request for READ_SLEEP_PERMISSION and READ_HEART_RATE_PERMISSION through createRequestPermissionResultContract().
     9. User → HealthGrantFragment: respond to the permission prompt with a full, partial, or denied result.
     10. HealthGrantFragment → HealthGrantFragment: handlePermissionResult(granted) treats the single result as final.
-    11. HealthGrantFragment → OnboardingViewModel: advanceAfterHealthFlow() records step 5 through updateStep(userId, 5).
-    12. HealthGrantFragment → HealthGrantFragment: advanceAfterHealthFlow() then navigates to You're All Set (Section 1.2).
+    11. HealthGrantFragment → OnboardingViewModel: advanceAfterHealthFlow() records step 4 through updateStep(userId, 4).
+    12. HealthGrantFragment → SetupInstructionsFragment: advanceAfterHealthFlow() then navigates to Setup Instructions (Section 1.2), whose Continue records step 5 and opens You're All Set.
 
-    Flow 3: Health settings
+    Flow 2: Health settings
 
     1. User → HealthSettingsFragment: open Health Settings from the Health Connect row in Settings (Section 1.4); onResume runs refreshStatus().
     2. HealthSettingsFragment → HealthConnectPermissionHelper: logDiagnostics() writes the status line and isAvailable(context) decides whether Health Connect is usable.

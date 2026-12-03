@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.StringRes
 import androidx.fragment.app.Fragment
+import androidx.navigation.fragment.findNavController
 import androidx.navigation.navGraphViewModels
 import com.noctra.app.R
 import com.noctra.app.databinding.FragmentSetupInstructionsBinding
@@ -58,21 +59,14 @@ class SetupInstructionsFragment : Fragment() {
         }
 
         binding.btnContinue.setOnClickListener {
-            saveStep(5)
-            // TODO(FR-5.2 task 2): navigate to the onboarding summary. Navigation is
-            // intentionally unwired — onboarding_graph.xml is outside this task's scope.
-            // What task 2 must add before this screen is reachable end-to-end:
-            //  1. Register SetupInstructionsFragment in onboarding_graph.xml and add an
-            //     action from it to OnboardingSummaryFragment.
-            //  2. Rewire HealthGrantFragment: updateStep(4) and navigate here (it currently
-            //     records step 5 and opens the summary itself).
-            //  3. Change health_grant_step_indicator from "Step 5 of 5" to "Step 4 of 5"
-            //     (both screens read "Step 5 of 5" until this lands).
-            //  4. Retire HealthEducationFragment, its graph actions, both skip controls,
-            //     and delete SkipHealthBottomSheet.
-            //  5. MainActivity cold-start resume remap (3 -> Health Grant,
-            //     4 -> Setup instructions).
-            //  6. HealthSettingsFragment entry point to this screen.
+            // settingsMode (opened from Health Settings): Continue just goes back —
+            // never record an onboarding step and never navigate to the summary.
+            if (arguments?.getBoolean("settingsMode", false) == true) {
+                findNavController().popBackStack()
+            } else {
+                saveStep(5)
+                findNavController().navigate(R.id.action_setupInstructions_to_onboardingSummary)
+            }
         }
     }
 

@@ -27,7 +27,7 @@
     <string name="health_grant_permission_stages">Sleep Stages</string>
     <string name="health_grant_permission_stages_desc">Used to detect movement and restlessness during sleep for your quality score.</string>
     <string name="health_grant_privacy_note">Data is processed locally on your device using Android Health Connect. Noctra never uploads your health data to external servers.</string>
-    <string name="health_grant_step_indicator">Step 5 of 5</string>
+    <string name="health_grant_step_indicator">Step 4 of 5</string>
     <string name="health_grant_why_title">Why Health Connect?</string>
     <string name="health_grant_why_description">Noctra uses Health Connect to passively monitor your sleep quality each night. This helps us understand if your routine is working and provide personalized insights — all without you having to do anything extra.</string>
     <string name="health_grant_permission_sleep">Sleep Segments</string>
