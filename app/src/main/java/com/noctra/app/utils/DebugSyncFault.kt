@@ -14,4 +14,12 @@ package com.noctra.app.utils
 object DebugSyncFault {
     @Volatile
     var forceFailure: Boolean = false
+
+    /**
+     * When true, [SleepSyncManager.isHealthConnectAvailable] reports Health
+     * Connect as unavailable, so mockup 8 ("isn't installed" + Install) can be
+     * reached without uninstalling HC from the emulator.
+     */
+    @Volatile
+    var forceHealthConnectUnavailable: Boolean = false
 }
