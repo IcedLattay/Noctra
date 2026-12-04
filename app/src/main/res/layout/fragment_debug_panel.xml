@@ -157,6 +157,16 @@
                     <TextView
                         style="@style/DebugDescription"
                         android:text="When on, the sync returns a synthetic Synced outcome (score 82, 8 h 4 m) so mockups 1/2 can be reached without real Health Connect data. Leaves every other outcome untouched." />
+
+                    <View style="@style/DebugDivider" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_trigger_morning_notification"
+                        style="@style/DebugButton"
+                        android:text="Trigger Morning Notification" />
+                    <TextView
+                        style="@style/DebugDescription"
+                        android:text="Runs the same check as the 9:00 AM morning alarm: if no sleep record exists for last night, posts the &quot;Sleep data missing&quot; notification on the Morning Sleep Score channel. Respects the one-per-day guard and the user's notification toggle." />
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 
