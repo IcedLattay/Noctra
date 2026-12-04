@@ -93,6 +93,10 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
         override fun handleOnBackPressed() { /* ignore Back during the routine */ }
     }
 
+    // Tracks previous Force Synced toggle state so toggling off removes the
+    // synthetic record the debug path created.
+    private var previousForceSynced = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition { isLoading }
         super.onCreate(savedInstanceState)
@@ -1086,10 +1090,20 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
     }
 
     override fun onToggleForceSynced(enabled: Boolean) {
+        if (previousForceSynced && !enabled) {
+            // Clean up synthetic record created by Force Synced
+            lifecycleScope.launch {
+                val userId = com.noctra.app.utils.UserSession.getUserId(applicationContext) ?: return@launch
+                val yesterday = java.time.LocalDate.now().minusDays(1).toString()
+                com.noctra.app.data.repository.SleepRecordRepository()
+                    .deleteRecordsForDate(userId, yesterday)
+            }
+        }
+        previousForceSynced = enabled
         com.noctra.app.utils.DebugSyncFault.forceSynced = enabled
         Toast.makeText(
             this@MainActivity,
-            if (enabled) "Next sync will return Synced (debug)" else "Force-synced off",
+            if (enabled) "Next sync will return Synced (debug)" else "Force-synced off — synthetic row removed",
             Toast.LENGTH_SHORT
         ).show()
     }
