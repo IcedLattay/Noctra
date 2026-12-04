@@ -95,4 +95,13 @@ object NotificationPreferences {
 
     fun getLastMorningSyncDate(context: Context): String? =
         prefs(context).getString(KEY_LAST_MORNING_SYNC_DATE, null)
+
+    /** Clears the persisted sync result, sync date, and one-per-day fire guard (debug only). */
+    fun resetNotificationGuard(context: Context) {
+        prefs(context).edit().apply {
+            remove(KEY_LAST_MORNING_FIRE)
+            remove(KEY_LAST_MORNING_SYNC_RESULT)
+            remove(KEY_LAST_MORNING_SYNC_DATE)
+        }.apply()
+    }
 }

@@ -57,8 +57,9 @@ class MorningSyncWorker(
             logParentId = checkLogId
         )) {
             is SleepSyncManager.SyncResult.Synced -> {
-                Log.d("MorningNotif", "MorningSyncWorker: result=Synced, persisting")
+                Log.d("MorningNotif", "MorningSyncWorker: result=Synced, persisting + cancelling any posted notification")
                 persistSyncResult(userId, result, sessionDate)
+                MorningNotificationScheduler.cancelPostedNotification(applicationContext)
                 Result.success()
             }
             is SleepSyncManager.SyncResult.NoData -> {
