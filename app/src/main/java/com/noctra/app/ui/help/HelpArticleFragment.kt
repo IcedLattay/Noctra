@@ -67,7 +67,14 @@ class HelpArticleFragment : Fragment(R.layout.fragment_help_article) {
             is Block.Lead -> paragraph(block.textRes, appName, 14f, true, black(), 16)
             is Block.Note -> {
                 val note = layoutInflater.inflate(R.layout.view_help_note, articleWrap(), false)
-                note.findViewById<TextView>(R.id.tvNote).setFormatted(block.textRes, appName)
+                // The bold "Note:" label lives in the layout now; drop a leading
+                // inline "**Note:**" from the body so the words don't repeat.
+                // Displayed wording is unchanged: label + body == old inline prefix.
+                val raw = text(block.textRes, appName)
+                    .removePrefix("**Note:**")
+                    .trimStart()
+                note.findViewById<TextView>(R.id.tvNote)
+                    .setText(HelpText.render(raw, regularFace, boldFace), TextView.BufferType.SPANNABLE)
                 note
             }
             is Block.Steps -> renderSteps(block, appName)
@@ -109,7 +116,7 @@ class HelpArticleFragment : Fragment(R.layout.fragment_help_article) {
         val title = card.findViewById<TextView>(R.id.tvCardTitle)
         if (titleRes != null) {
             title.visibility = View.VISIBLE
-            title.typeface = boldFace
+            title.typeface = Typeface.create(boldFace, Typeface.BOLD)
             title.text = text(titleRes, appName)
         }
         fill(card.findViewById(R.id.cardContent))
@@ -204,7 +211,7 @@ class HelpArticleFragment : Fragment(R.layout.fragment_help_article) {
                 gravity = if (centered) Gravity.CENTER else Gravity.START
                 textSize = 13f
                 setTextColor(if (header) black() else dark())
-                typeface = if (header) boldFace else regularFace
+                typeface = if (header) Typeface.create(boldFace, Typeface.BOLD) else regularFace
                 setPadding(0, dp(4), 0, dp(4))
                 text = text(res, appName)
             }
@@ -226,7 +233,7 @@ class HelpArticleFragment : Fragment(R.layout.fragment_help_article) {
         val title = card.findViewById<TextView>(R.id.tvStepsTitle)
         block.titleRes?.let {
             title.visibility = View.VISIBLE
-            title.typeface = boldFace
+            title.typeface = Typeface.create(boldFace, Typeface.BOLD)
             title.text = text(it, appName)
         }
         val steps = card.findViewById<LinearLayout>(R.id.stepsContainer)
@@ -269,13 +276,20 @@ class HelpArticleFragment : Fragment(R.layout.fragment_help_article) {
         ).apply { topMargin = dp(topDp) }
         textSize = sizeSp
         setTextColor(color)
-        typeface = if (bold) boldFace else regularFace
-        setFormatted(res, appName)
+        setFormatted(res, appName, bold)
     }
 
-    private fun TextView.setFormatted(@StringRes res: Int, appName: String) {
-        typeface = typeface ?: regularFace
-        setText(HelpText.render(text(res, appName), regularFace, boldFace), TextView.BufferType.SPANNABLE)
+    /**
+     * [isBold] routes BOTH the plain segments and the `**bold**` spans to
+     * Poppins Bold — the TypefaceSpan on a PLAIN segment would otherwise
+     * override the TextView's typeface and silently drop titles to regular.
+     */
+    private fun TextView.setFormatted(@StringRes res: Int, appName: String, isBold: Boolean = false) {
+        // create(face, BOLD) is idempotent on an already-bold face and
+        // falls back to a synthetic bold if the font resource ever fails to load.
+        val face = if (isBold) Typeface.create(boldFace, Typeface.BOLD) else regularFace
+        typeface = face
+        setText(HelpText.render(text(res, appName), face, boldFace), TextView.BufferType.SPANNABLE)
     }
 
     /**
