@@ -4191,7 +4191,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     7. MainActivity → ResumeRoutineDialogFragment: showResumeDialogIfNeeded opens the dialog through newInstance with the step position, total steps, minutes away, showReason and progress dots. With showReason it reads "Resume at Step 1 of N" plus "You were away a while, so the wind-down has cooled. Let's start fresh." The dialog is not cancelable by back press.
     8. User → ResumeRoutineDialogFragment: tap Resume.
     9. ResumeRoutineDialogFragment → MainActivity: the Fragment Result API reports the choice and dismisses the dialog.
-    Branch, Not Now: the result reports false and declineResume() clears the offer without navigating.
+    Branch, Not Now: the result reports false and declineResume() clears the offer. If a routine screen is still showing (one Android brought back after closing the app, with no routine running behind it), MainActivity then opens the routine home, where Resume Routine is; anywhere else nothing changes.
     10. MainActivity → RoutineViewModel: confirmResume() re-hydrates the session at the chosen step.
     11. RoutineViewModel → RoutineRepository: getActiveRoutine(userId) with parseActivitySequence and hydrateActivitySequence rebuild the playable activities; a missing routine clears the cache and ends the offer. RoutineViewModel → RoutinePersistenceHelper: isQuickMode() is passed to setupSession, so a Quick session's steps are switched back to their shortest options through QuickRoutine before resuming (FR-1.4).
     12. RoutineViewModel → RewardLedgerRepository: getRewardLedger(userId) reads the current streak for the re-seeded session.
