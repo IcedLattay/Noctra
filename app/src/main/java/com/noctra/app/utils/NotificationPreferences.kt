@@ -9,6 +9,7 @@ object NotificationPreferences {
     private const val KEY_CACHED_BEDTIME = "cached_target_bedtime"
     private const val KEY_CACHED_DURATION = "cached_routine_duration"
     private const val KEY_LAST_WIND_DOWN_FIRE = "last_wind_down_fire_app_day"
+    private const val KEY_LAST_MORNING_FIRE = "last_morning_fire_app_day"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -61,4 +62,14 @@ object NotificationPreferences {
 
     fun getLastWindDownFireDay(context: Context): String? =
         prefs(context).getString(KEY_LAST_WIND_DOWN_FIRE, null)
+
+    // ─── Morning notification fire guard ────────────────────────────────────
+    // One morning notification per app-day: once it has fired (or been
+    // dismissed), it does not re-fire until the next app-day.
+    fun setLastMorningFireDay(context: Context, appDay: String) {
+        prefs(context).edit().putString(KEY_LAST_MORNING_FIRE, appDay).apply()
+    }
+
+    fun getLastMorningFireDay(context: Context): String? =
+        prefs(context).getString(KEY_LAST_MORNING_FIRE, null)
 }

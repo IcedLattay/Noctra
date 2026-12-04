@@ -42,6 +42,7 @@ import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentManager
 import kotlinx.coroutines.delay
 import com.noctra.app.workers.WindDownNotificationScheduler
+import com.noctra.app.workers.MorningNotificationScheduler
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.noctra.app.data.repository.RewardLedgerRepository
@@ -381,6 +382,7 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
                             requestNotificationPermissionIfNeeded()
                         }
                         WindDownNotificationScheduler.scheduleNext(applicationContext)
+                        MorningNotificationScheduler.scheduleNext(applicationContext)
 
                         // Update check on every cold open — only for fully
                         // onboarded users, so it never appears over auth or
