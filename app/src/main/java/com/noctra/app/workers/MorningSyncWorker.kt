@@ -8,7 +8,6 @@ import com.noctra.app.data.repository.AppLogRepository
 import com.noctra.app.data.repository.SleepSyncManager
 import com.noctra.app.utils.NotificationPreferences
 import com.noctra.app.utils.UserSession
-import com.noctra.app.ui.common.SyncStateUi
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -24,9 +23,9 @@ import java.time.LocalDateTime
  *
  * FR-3.5: after sync completes, persists the SyncResult + date to SharedPreferences
  * so MorningNotificationReceiver can read it with guaranteed ordering (sync ran
- * before the receiver checks). If the result is NoData, triggers the morning
- * "missing sleep data" notification directly — this is the authoritative path,
- * so the notification is posted even if the alarm fires before the worker.
+ * before the receiver checks). Then delegates to
+ * MorningNotificationScheduler.handleSyncResult() — the single shared entry
+ * point for every sync outcome.
  */
 class MorningSyncWorker(
     context: Context,
@@ -57,36 +56,34 @@ class MorningSyncWorker(
             logParentId = checkLogId
         )) {
             is SleepSyncManager.SyncResult.Synced -> {
-                Log.d("MorningNotif", "MorningSyncWorker: result=Synced, persisting + cancelling any posted notification")
+                Log.d("MorningNotif", "MorningSyncWorker: result=Synced, persisting + delegating")
                 persistSyncResult(userId, result, sessionDate)
-                MorningNotificationScheduler.cancelPostedNotification(applicationContext)
+                MorningNotificationScheduler.handleSyncResult(applicationContext, result)
                 Result.success()
             }
             is SleepSyncManager.SyncResult.NoData -> {
-                Log.d("MorningNotif", "MorningSyncWorker: result=NoData, persisting + posting notification")
+                Log.d("MorningNotif", "MorningSyncWorker: result=NoData, persisting + delegating")
                 persistSyncResult(userId, result, sessionDate)
-                // Authoritative notification path: runs after sync completes,
-                // so ordering is guaranteed (no race with the alarm receiver).
-                MorningNotificationScheduler.triggerIfNoData(
-                    applicationContext,
-                    result
-                )
-                Log.d("MorningNotif", "MorningSyncWorker: notification posted via worker")
+                MorningNotificationScheduler.handleSyncResult(applicationContext, result)
                 Result.success()
             }
             is SleepSyncManager.SyncResult.PermissionDenied -> {
-                Log.d("MorningNotif", "MorningSyncWorker: result=PermissionDenied, persisting (no notification)")
+                Log.d("MorningNotif", "MorningSyncWorker: result=PermissionDenied, persisting + delegating")
                 persistSyncResult(userId, result, sessionDate)
+                MorningNotificationScheduler.handleSyncResult(applicationContext, result)
                 Result.success()
             }
             is SleepSyncManager.SyncResult.HealthConnectUnavailable -> {
-                Log.d("MorningNotif", "MorningSyncWorker: result=HealthConnectUnavailable, persisting (no notification)")
+                Log.d("MorningNotif", "MorningSyncWorker: result=HealthConnectUnavailable, persisting + delegating")
                 persistSyncResult(userId, result, sessionDate)
+                MorningNotificationScheduler.handleSyncResult(applicationContext, result)
                 Result.success()
             }
             is SleepSyncManager.SyncResult.Failed -> {
-                Log.d("MorningNotif", "MorningSyncWorker: result=Failed, retrying")
-                Result.retry()
+                Log.d("MorningNotif", "MorningSyncWorker: result=Failed, persisting + delegating")
+                persistSyncResult(userId, result, sessionDate)
+                MorningNotificationScheduler.handleSyncResult(applicationContext, result)
+                Result.success()
             }
         }
     }

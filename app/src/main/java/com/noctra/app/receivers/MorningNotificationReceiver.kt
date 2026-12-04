@@ -18,7 +18,7 @@ import java.time.LocalDate
  *
  * Triggered by AlarmManager at 9:00 AM. Reads the persisted SyncResult from
  * SharedPreferences (written by MorningSyncWorker after sync completes) and
- * delegates to MorningNotificationScheduler.triggerIfNoData() only if:
+ * delegates to MorningNotificationScheduler.handleSyncResult() only if:
  *   1. Sync already ran today (date matches), AND
  *   2. The result is SyncResult.NoData
  *
@@ -51,7 +51,7 @@ class MorningNotificationReceiver : BroadcastReceiver() {
 
                 // Only NoData triggers the notification. Any other result
                 // (Synced, PermissionDenied, HealthConnectUnavailable, Failed)
-                // is ignored by triggerIfNoData — we reconstruct a minimal
+                // is ignored by handleSyncResult — we reconstruct a minimal
                 // value just for the type check.
                 val result = when (resultLabel) {
                     "NoData" -> SleepSyncManager.SyncResult.NoData
@@ -60,9 +60,9 @@ class MorningNotificationReceiver : BroadcastReceiver() {
                     )
                 }
 
-                Log.d("MorningNotif", "Receiver: calling triggerIfNoData with result=$result")
-                MorningNotificationScheduler.triggerIfNoData(context, result)
-                Log.d("MorningNotif", "Receiver: triggerIfNoData returned (posted if NoData + guard passed)")
+                Log.d("MorningNotif", "Receiver: calling handleSyncResult with result=$result")
+                com.noctra.app.workers.MorningNotificationScheduler.handleSyncResult(context, result)
+                Log.d("MorningNotif", "Receiver: handleSyncResult returned")
             } catch (e: Exception) {
                 Log.e("MorningNotif", "Receiver failed", e)
             } finally {

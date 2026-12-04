@@ -18,7 +18,8 @@ import java.time.LocalDateTime
  *
  * Runs a real [SleepSyncManager.syncSessionDate] (so it respects [DebugSyncFault.forceSynced]),
  * persists the outcome + today's date exactly like [com.noctra.app.workers.MorningSyncWorker]
- * does after sync, then calls [com.noctra.app.workers.MorningNotificationScheduler.triggerIfNoData].
+ * does after sync, then calls [com.noctra.app.workers.MorningNotificationScheduler.handleSyncResult]
+ * — the single shared entry point for every sync outcome.
  *
  * All logging uses tag "MorningNotif" so it can be filtered with:
  *   adb logcat | Select-String -Pattern "MorningNotif"
@@ -56,9 +57,9 @@ object DebugMorningNotificationTrigger {
             Log.d("MorningNotif", "Debug trigger: persisting result=$resultLabel date=$today")
             NotificationPreferences.setLastMorningSyncResult(context, resultLabel, today)
 
-            Log.d("MorningNotif", "Debug trigger: calling triggerIfNoData")
-            com.noctra.app.workers.MorningNotificationScheduler.triggerIfNoData(context, result)
-            Log.d("MorningNotif", "Debug trigger: triggerIfNoData returned")
+            Log.d("MorningNotif", "Debug trigger: calling handleSyncResult")
+            com.noctra.app.workers.MorningNotificationScheduler.handleSyncResult(context, result)
+            Log.d("MorningNotif", "Debug trigger: handleSyncResult returned")
         }
         toast("Morning notification trigger ran (real sync, check logcat)")
     }
