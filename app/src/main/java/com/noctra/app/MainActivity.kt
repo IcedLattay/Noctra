@@ -1109,33 +1109,9 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
     }
 
     override fun onTriggerMorningNotification() {
-        lifecycleScope.launch {
-            val userId = com.noctra.app.utils.UserSession.getUserId(applicationContext) ?: return@launch
-            val result = com.noctra.app.data.repository.SleepSyncManager()
-                .syncSessionDate(userId, java.time.LocalDate.now().minusDays(1))
-            // Persist result + today (same as MorningSyncWorker does after sync)
-            val today = java.time.LocalDate.now().toString()
-            com.noctra.app.utils.NotificationPreferences.setLastMorningSyncResult(
-                this@MainActivity,
-                when (result) {
-                    is com.noctra.app.data.repository.SleepSyncManager.SyncResult.Synced -> "Synced"
-                    com.noctra.app.data.repository.SleepSyncManager.SyncResult.NoData -> "NoData"
-                    com.noctra.app.data.repository.SleepSyncManager.SyncResult.PermissionDenied -> "PermissionDenied"
-                    com.noctra.app.data.repository.SleepSyncManager.SyncResult.HealthConnectUnavailable -> "HealthConnectUnavailable"
-                    is com.noctra.app.data.repository.SleepSyncManager.SyncResult.Failed -> "Failed"
-                },
-                today
-            )
-            com.noctra.app.workers.MorningNotificationScheduler.triggerIfNoData(
-                this@MainActivity,
-                result
-            )
+        com.noctra.app.ui.debug.DebugMorningNotificationTrigger.trigger(this@MainActivity, lifecycleScope) { msg ->
+            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
         }
-        Toast.makeText(
-            this@MainActivity,
-            "Morning notification trigger ran (real sync, check shade if NoData)",
-            Toast.LENGTH_SHORT
-        ).show()
     }
 
     override fun onResetNotificationGuard() {
