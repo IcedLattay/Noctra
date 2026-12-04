@@ -1093,4 +1093,15 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
             Toast.LENGTH_SHORT
         ).show()
     }
+
+    override fun onTriggerMorningNotification() {
+        lifecycleScope.launch {
+            com.noctra.app.workers.MorningNotificationScheduler.triggerIfMissingData(this@MainActivity)
+        }
+        Toast.makeText(
+            this@MainActivity,
+            "Morning notification trigger ran (check shade if data missing)",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
 }
