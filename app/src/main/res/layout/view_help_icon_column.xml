@@ -5,7 +5,8 @@
     android:layout_height="wrap_content"
     android:layout_weight="1"
     android:gravity="center_horizontal"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:paddingHorizontal="8dp">
 
     <ImageView
         android:id="@+id/ivColumnIcon"
