@@ -153,22 +153,18 @@
 
     </LinearLayout>
 
-    <!-- Begin Routine Button (InWindow state only) -->
+    <!-- Begin Routine Button (InWindow state only). Half width, beside Quick
+         Routine (FR-1.4); its behaviour is unchanged. No icon at half width. -->
     <Button
         android:id="@+id/btn_begin_routine"
         android:layout_width="0dp"
         android:layout_height="56dp"
         android:layout_marginStart="24dp"
-        android:layout_marginEnd="24dp"
+        android:layout_marginEnd="6dp"
         android:layout_marginBottom="28dp"
         android:background="@drawable/bg_button_primary"
         app:backgroundTint="@null"
-        app:icon="@drawable/ic_btn_play"
-        app:iconGravity="textStart"
-        app:iconPadding="8dp"
-        app:iconSize="20dp"
-        app:iconTint="#FFFFFF"
-        android:paddingHorizontal="24dp"
+        android:paddingHorizontal="8dp"
         android:gravity="center"
         android:elevation="4dp"
         android:stateListAnimator="@null"
@@ -177,9 +173,37 @@
         android:textColor="@color/white"
         android:textSize="16sp"
         android:fontFamily="@font/poppinsbold"
+        android:maxLines="1"
+        app:layout_constraintHorizontal_chainStyle="spread"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/btn_quick_routine"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- Quick Routine Button (InWindow state only, FR-1.4): opens the
+         confirmation sheet; Start there runs every activity at its shortest option. -->
+    <Button
+        android:id="@+id/btn_quick_routine"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:layout_marginStart="6dp"
+        android:layout_marginEnd="24dp"
+        android:layout_marginBottom="28dp"
+        android:background="@drawable/bg_button_secondary"
+        app:backgroundTint="@null"
+        android:paddingHorizontal="8dp"
+        android:gravity="center"
+        android:stateListAnimator="@null"
+        android:text="Quick Routine"
+        android:textAllCaps="false"
+        android:textColor="#4B2FB5"
+        android:textSize="16sp"
+        android:fontFamily="@font/poppinsbold"
+        android:maxLines="1"
+        android:visibility="gone"
+        tools:visibility="visible"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
+        app:layout_constraintStart_toEndOf="@id/btn_begin_routine" />
 
     <!-- Edit Routine Button (BeforeWindow state only) -->
     <Button

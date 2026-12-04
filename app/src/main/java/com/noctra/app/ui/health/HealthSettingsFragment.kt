@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
 import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.lifecycleScope
@@ -34,6 +35,13 @@ class HealthSettingsFragment : Fragment() {
 
         view.findViewById<View>(R.id.btn_open_health_connect).setOnClickListener {
             openHealthConnectSettings()
+        }
+
+        view.findViewById<View>(R.id.btn_view_setup_instructions).setOnClickListener {
+            findNavController().navigate(
+                R.id.action_healthSettings_to_setupInstructions,
+                bundleOf("settingsMode" to true)
+            )
         }
     }
 

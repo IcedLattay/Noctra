@@ -78,14 +78,7 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
     // all share one ViewModel/ViewModelStore.
     private val routineViewModel: RoutineViewModel by viewModels()
 
-    private val routineLockedScreens = setOf(
-        R.id.audioscapeActivityFragment,
-        R.id.breathingActivityFragment,
-        R.id.gratitudeJournalingActivityFragment,
-        R.id.genericTimerActivityFragment,
-        R.id.timesUpTransitionFragment,
-        R.id.routineCompletionOverlayFragment
-    )
+    private val routineLockedScreens = com.noctra.app.ui.routine.execution.ROUTINE_SCREEN_IDS
 
     private val routineBackBlocker = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() { /* ignore Back during the routine */ }
@@ -244,7 +237,24 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
                 navigateToRoutineStart()
             } else {
                 routineViewModel.declineResume()
+                leaveEmptyRoutineScreenAfterNotNow()
             }
+        }
+    }
+
+    /**
+     * After "Not Now": a routine screen Android brought back after the app was closed
+     * has no session behind it — go to the routine home (its Resume button keeps the
+     * session reachable). Anywhere else, stay.
+     */
+    private fun leaveEmptyRoutineScreenAfterNotNow() {
+        val navController = (supportFragmentManager
+            .findFragmentById(R.id.nav_host) as NavHostFragment).navController
+        if (com.noctra.app.ui.routine.execution.leaveForRoutineHomeAfterNotNow(
+                navController.currentDestination?.id
+            )
+        ) {
+            navController.navigate(R.id.action_global_routineHomeFragment)
         }
     }
 
@@ -390,8 +400,8 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
                         val startStep = when (profile.onboardingStep) {
                             1 -> R.id.activityLibraryFragment
                             2 -> R.id.routineSequencingFragment
-                            3 -> R.id.healthEducationFragment
-                            4 -> R.id.healthGrantFragment
+                            3 -> R.id.healthGrantFragment
+                            4 -> R.id.setupInstructionsFragment
                             5 -> R.id.onboardingSummaryFragment
                             else -> R.id.bedtimeConfigFragment
                         }

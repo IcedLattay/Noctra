@@ -27,7 +27,7 @@
     <string name="health_grant_permission_stages">Sleep Stages</string>
     <string name="health_grant_permission_stages_desc">Used to detect movement and restlessness during sleep for your quality score.</string>
     <string name="health_grant_privacy_note">Data is processed locally on your device using Android Health Connect. Noctra never uploads your health data to external servers.</string>
-    <string name="health_grant_step_indicator">Step 5 of 5</string>
+    <string name="health_grant_step_indicator">Step 4 of 5</string>
     <string name="health_grant_why_title">Why Health Connect?</string>
     <string name="health_grant_why_description">Noctra uses Health Connect to passively monitor your sleep quality each night. This helps us understand if your routine is working and provide personalized insights — all without you having to do anything extra.</string>
     <string name="health_grant_permission_sleep">Sleep Segments</string>
@@ -165,4 +165,26 @@
     <!-- Encouragement -->
     <string name="encouragement_sent">Encouragement sent!</string>
     <string name="encouragement_already_sent">You\'ve already sent encouragement today</string>
+
+    <!-- Onboarding summary daily habits card (FR-5.6) -->
+    <string name="summary_daily_habits_title">Daily habits</string>
+    <string name="summary_daily_habits_body">Every night · Wear your watch to bed · Keep it paired over Bluetooth · Open Gadgetbridge in the morning</string>
+    <string name="summary_daily_habits_note">We\'ll tell you if data\'s missing.</string>
+    <!-- Setup Instructions Screen (FR-5.2, onboarding step 4; display label Step 5 of 6) -->
+    <string name="setup_instructions_title">Setup Sleep Capturing</string>
+    <string name="setup_instructions_step_indicator">Step 5 of 6</string>
+    <string name="setup_instructions_intro_title">Let\'s get everything connected</string>
+    <string name="setup_instructions_intro_desc">Noctra reads your sleep through Health Connect, three steps to set that up.</string>
+    <string name="setup_instructions_continue">Continue</string>
+    <string name="band_fit_guidance">Wear your watch snug against your wrist, not tight. A band worn too loosely may record nothing.</string>
+    <string name="setup_step1_title">Install your watch\'s companion app</string>
+    <string name="setup_step1_body">Your companion app syncs the sleep data from your wearable device.</string>
+    <string name="setup_step2_title">Pair your watch with your companion app</string>
+    <string name="setup_step2_body">Pair your watch with your companion app via Bluetooth connection to successfully sync data between your watch and your companion app.</string>
+    <string name="setup_step2_pair_helper">Some watches need an extra step to pair.</string>
+    <string name="setup_step2_help_link">View setup instructions →</string>
+    <string name="setup_step3_title">Turn on Health Connect export in your companion app</string>
+    <string name="setup_step3_body">Connect your companion app to Health Connect, where Noctra reads your sleep data</string>
+    <string name="setup_help_footer">Need more help?</string>
+    <string name="setup_help_center_link">Help Center</string>
 </resources>

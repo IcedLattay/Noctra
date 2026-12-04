@@ -436,6 +436,48 @@
                 app:backgroundTint="@color/completion_grey"
                 app:cornerRadius="12dp" />
 
+            <!-- Setup instructions entry point (FR-5.2) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_view_setup_instructions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="View setup instructions"
+                android:textColor="@color/black"
+                android:textSize="14sp"
+                android:textAllCaps="false"
+                android:letterSpacing="0"
+                android:paddingVertical="14dp"
+                app:icon="@drawable/ic_external_link"
+                app:iconTint="@color/black"
+                app:iconPadding="10dp"
+                app:backgroundTint="@color/completion_grey"
+                app:cornerRadius="12dp" />
+
+            <!-- Band-fit hint (FR-4.1) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="horizontal"
+                android:gravity="top">
+
+                <ImageView
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:src="@drawable/ic_info_circle"
+                    android:tint="@color/noctra_text_muted"
+                    android:layout_marginEnd="10dp" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/band_fit_guidance"
+                    android:textColor="@color/noctra_text_muted"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>
