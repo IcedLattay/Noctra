@@ -160,7 +160,11 @@ class SleepSyncManager {
         // forced failure wins if both are on.
         if (DebugSyncFault.forceSynced) {
             Log.w(TAG, "DebugSyncFault.forceSynced set — returning synthetic Synced")
-            val record = DebugSyncFault.syncedRecord(userId, sessionDate)
+            val dateStr = sessionDate.toString()
+            val existing = sleepRecordRepository
+                .getRecordsInRange(userId, dateStr, dateStr)
+                .firstOrNull()
+            val record = DebugSyncFault.syncedRecord(userId, sessionDate, existing?.id)
             try {
                 sleepRecordRepository.insertRecord(record)
             } catch (e: Exception) {
