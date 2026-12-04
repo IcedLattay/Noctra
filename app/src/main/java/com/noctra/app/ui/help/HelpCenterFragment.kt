@@ -6,12 +6,13 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.noctra.app.R
 import com.google.android.material.card.MaterialCardView
 
-/** S1 — Help Center home: 7 categories; only "No sleep data getting captured" navigates. */
+/** S1 — Help Center home: 4 cards / 7 rows (leader's updated mockup). */
 class HelpCenterFragment : Fragment(R.layout.fragment_help_home) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -44,9 +45,15 @@ class HelpCenterFragment : Fragment(R.layout.fragment_help_home) {
                 label.setText(row.labelRes)
                 if (category.highlighted) label.setTextColor(purpleText)
 
-                when (row.target) {
+                when (val target = row.target) {
                     is HelpRowTarget.BrandSelection -> rowView.setOnClickListener {
                         findNavController().navigate(R.id.action_helpCenter_to_brandSelection)
+                    }
+                    is HelpRowTarget.Article -> rowView.setOnClickListener {
+                        findNavController().navigate(
+                            R.id.action_helpCenter_to_helpArticle,
+                            bundleOf("articleId" to target.articleId),
+                        )
                     }
                     is HelpRowTarget.NoOp -> {
                         // Not built (S7–S9 / other categories): tap must do nothing.

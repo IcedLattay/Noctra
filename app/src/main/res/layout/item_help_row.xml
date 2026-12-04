@@ -21,10 +21,12 @@
         android:gravity="center"
         android:textColor="#522ABE"
         android:textSize="10sp"
+        android:fontFamily="@font/poppinsbold"
         android:textStyle="bold"
         android:visibility="gone" />
 
-    <TextView
+    <TextView android:fontFamily="@font/poppinsbold"
+        android:textStyle="bold"
         android:id="@+id/tvLabel"
         android:layout_width="0dp"
         android:layout_height="wrap_content"

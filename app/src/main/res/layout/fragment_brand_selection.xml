@@ -11,7 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
-    <TextView
+    <TextView android:fontFamily="@font/poppinsregular"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingHorizontal="20dp"
@@ -41,9 +41,10 @@
                 android:text="@string/help_s2_heading"
                 android:textColor="@color/noctra_purple_dark"
                 android:textSize="18sp"
+                android:fontFamily="@font/poppinsbold"
                 android:textStyle="bold" />
 
-            <TextView
+            <TextView android:fontFamily="@font/poppinsregular"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"

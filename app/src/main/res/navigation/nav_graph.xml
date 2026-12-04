@@ -292,6 +292,9 @@
         <action
             android:id="@+id/action_helpCenter_to_brandSelection"
             app:destination="@id/brandSelectionFragment" />
+        <action
+            android:id="@+id/action_helpCenter_to_helpArticle"
+            app:destination="@id/helpArticleFragment" />
     </fragment>
 
     <fragment

@@ -39,6 +39,11 @@
     <string name="help_row_sign_out">How do I sign out?</string>
     <string name="help_row_data_stored">Where is my data stored?</string>
 
+    <!-- S1 home rows added with the leader\'s updated mockups -->
+    <string name="help_row_streaks_work">How do streaks work?</string>
+    <string name="help_row_tokens_level">How do Dream Tokens and Shleepy\'s level work?</string>
+    <string name="help_row_change_routine">Changing your routine</string>
+
     <!-- S2 — Brand selection -->
     <string name="help_s2_heading">What brand is your watch?</string>
     <string name="help_s2_sub">Select your brand for setup steps.</string>
@@ -135,4 +140,88 @@
     <string name="help_s6_swipe_2">Perform a sync by swiping down.</string>
     <string name="help_s6_open_3">Open %1$s.</string>
     <string name="help_s6_check_4">Check if the data is now on %1$s.</string>
+
+    <!-- A1 — What if I don\'t set up sleep data capturing? -->
+    <string name="help_a1_intro">You can skip setup entirely, Noctra still works. Here\'s what changes.</string>
+    <string name="help_a1_works_title">What still works:</string>
+    <string name="help_a1_works_1">Your routine and Quick Routine</string>
+    <string name="help_a1_works_2">Dream Tokens and your streak</string>
+    <string name="help_a1_works_3">Wind-down reminders and the morning nudge</string>
+    <string name="help_a1_wont_title">What won\'t appear:</string>
+    <string name="help_a1_wont_1">Sleep score</string>
+    <string name="help_a1_wont_2">Last Night panel</string>
+    <string name="help_a1_wont_3">Weekly and monthly trends</string>
+    <string name="help_a1_wont_4">Today\'s Insight</string>
+    <string name="help_a1_wont_5">XP - Shleepy\'s level comes from sleep, so it stays put</string>
+    <string name="help_a1_footer">You can set it up any time, no deadline, no penalty for starting late. **Settings → Help → Sleep Data Capturing**.</string>
+
+    <!-- A2 — How do streaks work? -->
+    <string name="help_a2_intro">A streak counts the nights in a row you\'ve finished your routine. It\'s what your **Dream Token multiplier** grows against.</string>
+    <string name="help_a2_rules_title">Rules:</string>
+    <string name="help_a2_rule_1">Finish before the window closes and the night counts.</string>
+    <string name="help_a2_rule_2">Longer streak means a bigger multiplier on every routine.</string>
+    <string name="help_a2_rule_3">Two misses in a row ends your streak.</string>
+    <string name="help_a2_rule_4">A grace night covers you once, so you don\'t lose your streak.</string>
+    <string name="help_a2_miss_title">If you miss a night</string>
+    <string name="help_a2_miss_1">Your **first miss** pauses your streak, it doesn\'t reset. The next completed night picks it back up.</string>
+    <string name="help_a2_miss_2">A **second miss** in a row resets it to zero, and your next routine starts a new one.</string>
+    <string name="help_a2_miss_3">A single miss is recoverable, but two in a row isn\'t.</string>
+    <string name="help_a2_footer">Your streak shows on the home screen and whenever you finish a routine. You don\'t have to check it, it just runs.</string>
+
+    <!-- A3 — How is my sleep score calculated? -->
+    <string name="help_a3_intro">Your score is a **weighted average** of three things. When one is missing, the rest absorb its share, so a score is always produced.</string>
+    <string name="help_a3_weights_title">The weights</string>
+    <string name="help_a3_header_area">Area</string>
+    <string name="help_a3_header_weight">Weight</string>
+    <string name="help_a3_row_duration">Sleep duration</string>
+    <string name="help_a3_row_hr">Heart rate</string>
+    <string name="help_a3_row_restless">Restlessness</string>
+    <string name="help_a3_val_50">50%</string>
+    <string name="help_a3_val_30">30%</string>
+    <string name="help_a3_val_20">20%</string>
+    <string name="help_a3_missing_title">When something\'s missing</string>
+    <string name="help_a3_header_missing">Missing</string>
+    <string name="help_a3_header_score">Score</string>
+    <string name="help_a3_miss_both">Both</string>
+    <string name="help_a3_score_duration">50 / 30 / 20</string>
+    <string name="help_a3_score_hr">70 (duration) / 30</string>
+    <string name="help_a3_score_both">100% duration</string>
+    <string name="help_a3_tail">That\'s why some nights are scored from less data. What changes isn\'t whether you get a score, but how much of it came from a real measurement.</string>
+
+    <!-- A4 — How do Dream Tokens and Shleepy\'s level work? -->
+    <string name="help_a4_intro">You can see two metrics on the Companion screen: **Dream tokens** and **Shleepy\'s level**.</string>
+    <string name="help_a4_left_icon">**Dream Tokens** are money earned from routines and spent in the Sleep Shop.</string>
+    <string name="help_a4_right_icon">**Shleepy\'s level** is progress that rises from your sleep, can\'t be spent.</string>
+    <string name="help_a4_earn_title">Earning tokens</string>
+    <string name="help_a4_earn_body">Every routine pays **100 Dream Tokens × your streak multiplier**. **Quick Routine** pays the full amount since a short night still counts. Tokens don\'t expire.</string>
+    <string name="help_a4_buy_title">What you can buy</string>
+    <string name="help_a4_buy_body">Spend them in the **Sleep Shop** on outfits you can put on your Shleepy companion.</string>
+    <string name="help_a4_level_title">How Shleepy\'s levelling works</string>
+    <string name="help_a4_level_body">XP comes from **sleep**, not routines. Your shleepy has **five stages**:</string>
+    <string name="help_a4_header_stage">Stage</string>
+    <string name="help_a4_header_xp">XP required</string>
+    <string name="help_a4_stage_depleted">Depleted</string>
+    <string name="help_a4_stage_awakening">Awakening</string>
+    <string name="help_a4_stage_charged">Charged</string>
+    <string name="help_a4_stage_overdrive">Overdrive</string>
+    <string name="help_a4_stage_zen">Zen Master</string>
+    <string name="help_a4_xp_depleted">under 1,500</string>
+    <string name="help_a4_xp_awakening">1,500 – 4,999</string>
+    <string name="help_a4_xp_charged">5,000 – 14,999</string>
+    <string name="help_a4_xp_overdrive">15,000 – 49,999</string>
+    <string name="help_a4_xp_zen">50,000+</string>
+    <string name="help_a4_level_tail">XP only goes up, and missed night never takes it away.</string>
+    <string name="help_a4_footer">Routines pay tokens. Sleep pays XP. One buys things, the other moves Shleepy forward.</string>
+
+    <!-- A5 — Changing your routine -->
+    <string name="help_a5_intro">There are two ways for your routine to change: **edit it for good**, or **run a short version tonight**.</string>
+    <string name="help_a5_edit_title">Changing it</string>
+    <string name="help_a5_edit_body">Open the routine from the home screen and tap Edit.</string>
+    <string name="help_a5_edit_b1">**Swap activities**: Add, remove, reorder.</string>
+    <string name="help_a5_edit_b2">**Change durations**: Pick from the suggested options. The total time, your window and your wind-down reminder all move to match.</string>
+    <string name="help_a5_edit_b3">**Hit the maximum**: Each activity has a cap. The control locks rather than letting you set a time the window can\'t hold.</string>
+    <string name="help_a5_quick_title">Quick Routine</string>
+    <string name="help_a5_quick_body">When it\'s time for your pre-sleep routine, tapping the **Quick Routine** button will start the quick mode of your routine. Every saved activity runs at its shortest preset, in your saved order.</string>
+    <string name="help_a5_rewards_title">Rewards</string>
+    <string name="help_a5_rewards_body">Completing a routine rewards you with **100 Dream Tokens multiplied** by your streak multiplier. This also applies for routines that are done through the quick routine mode.</string>
 </resources>

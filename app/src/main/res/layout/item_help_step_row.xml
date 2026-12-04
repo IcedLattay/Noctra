@@ -17,7 +17,8 @@
         android:gravity="center"
         android:textColor="#522ABE"
         android:textSize="11sp"
-        android:textStyle="bold" />
+        android:fontFamily="@font/poppinsbold"
+        android:textStyle="bold"/>
 
     <LinearLayout
         android:layout_width="0dp"
@@ -25,7 +26,7 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <TextView
+        <TextView android:fontFamily="@font/poppinsregular"
             android:id="@+id/tvStepText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
