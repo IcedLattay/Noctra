@@ -243,4 +243,26 @@ class SleepRecordRepository {
             throw e
         }
     }
+
+    /**
+     * Deletes sleep records for a specific user and session date. Used by the
+     * Force Synced debug toggle cleanup so toggling off removes the synthetic
+     * row it created.
+     */
+    suspend fun deleteRecordsForDate(userId: String, sessionDate: String) {
+        try {
+            client.from("sleep_records").delete {
+                filter {
+                    eq("user_id", userId)
+                    eq("session_date", sessionDate)
+                }
+            }
+        } catch (e: IOException) {
+            Log.e(tag, "Network error deleting records for date", e)
+            throw e
+        } catch (e: SocketTimeoutException) {
+            Log.e(tag, "Timeout deleting records for date", e)
+            throw e
+        }
+    }
 }
