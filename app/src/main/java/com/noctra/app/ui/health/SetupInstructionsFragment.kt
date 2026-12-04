@@ -47,14 +47,18 @@ class SetupInstructionsFragment : Fragment() {
             bodyView.setText(step.bodyRes)
         }
 
-        // Step 2's help-center link and the footer's Help Center link are both
-        // TODO: the help center is not built yet. Taps must do nothing visible,
-        // must not crash, and must not navigate.
+        // FR-5.2: both links open the Help Center home. helpCenterFragment is a
+        // child of main_graph inside the single root nav_graph, so this resolves
+        // from both presentations (onboarding and settingsMode) with no
+        // MainActivity change. Back pops to this screen; the onboarding step is
+        // untouched.
         binding.tvStep2HelpLink.setOnClickListener {
-            // TODO(FR-5.2): open the help center article for watch pairing.
+            // TODO(❓): retarget to the Gadgetbridge "How do I start sleep data
+            // capturing?" article once that help-center article exists.
+            findNavController().navigate(R.id.helpCenterFragment)
         }
         binding.tvHelpCenter.setOnClickListener {
-            // TODO(FR-5.2): open the help center.
+            findNavController().navigate(R.id.helpCenterFragment)
         }
 
         binding.btnContinue.setOnClickListener {
