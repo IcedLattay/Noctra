@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -40,26 +41,62 @@ object MorningNotificationScheduler {
     private const val NOTIFICATION_ID = 2001
 
     /**
+     * Single shared entry point for every sync outcome. Called by
+     * [MorningSyncWorker], [DebugMorningNotificationTrigger], and any other
+     * sync caller (dashboard foreground sync, recap sync, etc.).
+     *
+     * Decision table:
+     *   Synced        → cancel any posted notification (AC 6: never disagree)
+     *   NoData        → post notification (respecting guard + toggle)
+     *   PermissionDenied → do nothing
+     *   HealthConnectUnavailable → do nothing
+     *   Failed        → do nothing
+     */
+    suspend fun handleSyncResult(context: Context, syncResult: SleepSyncManager.SyncResult) {
+        when (syncResult) {
+            is SleepSyncManager.SyncResult.Synced -> {
+                Log.d("MorningNotif", "SyncResult=Synced -> cancelling posted notification")
+                cancelPostedNotification(context)
+            }
+            SleepSyncManager.SyncResult.NoData -> {
+                Log.d("MorningNotif", "SyncResult=NoData -> checking whether to post")
+                triggerIfNoData(context, syncResult)
+            }
+            SleepSyncManager.SyncResult.PermissionDenied -> {
+                Log.d("MorningNotif", "SyncResult=PermissionDenied -> withholding notification (not NoData)")
+            }
+            SleepSyncManager.SyncResult.HealthConnectUnavailable -> {
+                Log.d("MorningNotif", "SyncResult=HealthConnectUnavailable -> withholding notification (not NoData)")
+            }
+            is SleepSyncManager.SyncResult.Failed -> {
+                Log.d("MorningNotif", "SyncResult=Failed -> withholding notification (not NoData)")
+            }
+        }
+    }
+
+    /**
      * Posts the morning "missing sleep data" notification if [syncResult] is
      * [SyncResult.NoData]. Respects the one-per-app-day guard and the user's
-     * morning-notification toggle. Used by both MorningSyncWorker (after sync
-     * completes) and MorningNotificationReceiver (alarm fires).
-     *
-     * Guarantees AC 2 (no duplicate request): the one-per-app-day guard in
-     * [NotificationPreferences] ensures at most one notification per day.
+     * morning-notification toggle.
      */
-    suspend fun triggerIfNoData(context: Context, syncResult: SleepSyncManager.SyncResult) {
+    private suspend fun triggerIfNoData(context: Context, syncResult: SleepSyncManager.SyncResult) {
         // Only post for NoData — never for Synced, PermissionDenied,
         // HealthConnectUnavailable, or Failed (FR-3.5 AC).
         if (syncResult !is SleepSyncManager.SyncResult.NoData) return
 
         // Only if morning notifications are enabled
-        if (!NotificationPreferences.isMorningScoreEnabled(context)) return
+        if (!NotificationPreferences.isMorningScoreEnabled(context)) {
+            Log.d("MorningNotif", "triggerIfNoData: withholding — morning notifications disabled")
+            return
+        }
 
         // One pop per app-day guard
         val today = LocalDateTime.now().toLocalDate().toString()
         val firedDay = NotificationPreferences.getLastMorningFireDay(context)
-        if (firedDay != null && firedDay == today) return
+        if (firedDay != null && firedDay == today) {
+            Log.d("MorningNotif", "triggerIfNoData: withholding — already fired today ($today)")
+            return
+        }
 
         // Post notification
         val pendingIntent: PendingIntent = NavDeepLinkBuilder(context)
@@ -83,8 +120,9 @@ object MorningNotificationScheduler {
 
         try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            Log.d("MorningNotif", "triggerIfNoData: notification posted (id=$NOTIFICATION_ID)")
         } catch (e: SecurityException) {
-            // Permission not granted on API 33+
+            Log.d("MorningNotif", "triggerIfNoData: withholding — POST_NOTIFICATIONS not granted")
         }
 
         // Stamp this app-day as fired BEFORE returning
@@ -167,6 +205,7 @@ object MorningNotificationScheduler {
     /** Cancels a posted morning notification (AC 6: dashboard and notification never disagree). */
     fun cancelPostedNotification(context: Context) {
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+        Log.d("MorningNotif", "cancelPostedNotification: notification cancelled (id=$NOTIFICATION_ID)")
     }
 
     /** Computes the next 9:00 AM LocalDateTime. */

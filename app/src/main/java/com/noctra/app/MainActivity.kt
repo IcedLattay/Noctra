@@ -1123,4 +1123,17 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
             Toast.LENGTH_SHORT
         ).show()
     }
+
+    override fun onRunMorningSyncWorkerNow() {
+        androidx.work.WorkManager.getInstance(applicationContext)
+            .enqueue(
+                androidx.work.OneTimeWorkRequestBuilder<com.noctra.app.workers.MorningSyncWorker>()
+                    .build()
+            )
+        Toast.makeText(
+            this@MainActivity,
+            "MorningSyncWorker enqueued (check logcat)",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
 }

@@ -177,6 +177,16 @@
                     <TextView
                         style="@style/DebugDescription"
                         android:text="Clears the persisted sync result, sync date, and one-per-day fire guard. Use this to re-test the morning notification path after it has already fired today." />
+
+                    <View style="@style/DebugDivider" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_run_morning_sync_worker"
+                        style="@style/DebugButton"
+                        android:text="Run MorningSyncWorker Now" />
+                    <TextView
+                        style="@style/DebugDescription"
+                        android:text="Enqueues a one-time WorkRequest for MorningSyncWorker, which runs a real syncSessionDate, persists the result, and calls handleSyncResult — the same code path as the 9:00 AM scheduled worker. Use this to test the worker path without waiting for the alarm." />
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 
