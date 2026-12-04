@@ -62,6 +62,9 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
     private val _state = MutableStateFlow(AnalyticsUiState())
     val state = _state.asStateFlow()
 
+    /** FR-3.2: one sync in flight — second tap is a no-op until the first resolves. */
+    private var syncInFlight = false
+
     init {
         // Live connectivity (push): disconnect → placeholder immediately;
         // reconnect while showing it → auto-reload.
@@ -170,103 +173,109 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
      * manual sync refresh (FR-3.2).
      */
     public fun refresh() {
+        if (syncInFlight) return
+        syncInFlight = true
         viewModelScope.launch {
-            val context = getApplication<Application>()
-            val userId = UserSession.getUserId(context) ?: return@launch
-            if (!networkObserver.checkNow()) {
-                _state.value = _state.value.copy(isOffline = true, isLoading = false)
-                return@launch
-            }
-            _state.value = _state.value.copy(isLoading = true)
             try {
-                val s = _state.value
-                val today = LocalDate.now()
+                val context = getApplication<Application>()
+                val userId = UserSession.getUserId(context) ?: return@launch
+                if (!networkObserver.checkNow()) {
+                    _state.value = _state.value.copy(isOffline = true, isLoading = false)
+                    return@launch
+                }
+                _state.value = _state.value.copy(isLoading = true)
+                try {
+                    val s = _state.value
+                    val today = LocalDate.now()
 
-                // Insight always trails 30 days from today, independent of both
-                // windows (§2.3).
-                val insightFrom = today.minusDays(29)
+                    // Insight always trails 30 days from today, independent of both
+                    // windows (§2.3).
+                    val insightFrom = today.minusDays(29)
 
-                coroutineScope {
-                    val detailRecords = async {
-                        sleepRepo.getRecordsInRange(
-                            userId,
-                            s.detailStart.toString(),
-                            detailEnd(s.detailStart).toString()
-                        )
-                    }
-                    val detailSessions = async {
-                        sessionRepo.getSessionsInRange(
-                            userId,
-                            s.detailStart.toString(),
-                            detailEnd(s.detailStart).toString()
-                        )
-                    }
-                    val trendRecords = async {
-                        sleepRepo.getRecordsInRange(
-                            userId,
-                            s.trendStart.toString(),
-                            trendEnd(s.trendStart).toString()
-                        )
-                    }
-                    val insightRecords = async {
-                        sleepRepo.getRecordsInRange(userId, insightFrom.toString(), today.toString())
-                    }
-                    val insightSessions = async {
-                        sessionRepo.getSessionsInRange(
-                            userId, insightFrom.toString(), today.toString()
-                        )
-                    }
-                    // §2.4: strictly last night (yesterday's session date). A stale
-                    // row from days ago must not fill this card — no row for
-                    // last night means the honest no-data branch below.
-                    val lastNight = async {
-                        sleepRepo.getSleepRecordForDate(
-                            userId, LocalDate.now().minusDays(1).toString()
-                        )
-                    }
-                    val profile = async { profileRepo.getOrCreateProfile(userId) }
-                    // FR-3.1: surface the most recent sync outcome for last night
-                    val sync = async {
-                        try {
-                            sleepSyncManager.syncSessionDate(userId, LocalDate.now().minusDays(1))
-                        } catch (e: Exception) {
-                            SleepSyncManager.SyncResult.Failed(e)
+                    coroutineScope {
+                        val detailRecords = async {
+                            sleepRepo.getRecordsInRange(
+                                userId,
+                                s.detailStart.toString(),
+                                detailEnd(s.detailStart).toString()
+                            )
                         }
+                        val detailSessions = async {
+                            sessionRepo.getSessionsInRange(
+                                userId,
+                                s.detailStart.toString(),
+                                detailEnd(s.detailStart).toString()
+                            )
+                        }
+                        val trendRecords = async {
+                            sleepRepo.getRecordsInRange(
+                                userId,
+                                s.trendStart.toString(),
+                                trendEnd(s.trendStart).toString()
+                            )
+                        }
+                        val insightRecords = async {
+                            sleepRepo.getRecordsInRange(userId, insightFrom.toString(), today.toString())
+                        }
+                        val insightSessions = async {
+                            sessionRepo.getSessionsInRange(
+                                userId, insightFrom.toString(), today.toString()
+                            )
+                        }
+                        // §2.4: strictly last night (yesterday's session date). A stale
+                        // row from days ago must not fill this card — no row for
+                        // last night means the honest no-data branch below.
+                        val lastNight = async {
+                            sleepRepo.getSleepRecordForDate(
+                                userId, LocalDate.now().minusDays(1).toString()
+                            )
+                        }
+                        val profile = async { profileRepo.getOrCreateProfile(userId) }
+                        // FR-3.1: surface the most recent sync outcome for last night
+                        val sync = async {
+                            try {
+                                sleepSyncManager.syncSessionDate(userId, LocalDate.now().minusDays(1))
+                            } catch (e: Exception) {
+                                SleepSyncManager.SyncResult.Failed(e)
+                            }
+                        }
+
+                        val dr = detailRecords.await()
+                        val ds = detailSessions.await()
+                        val tr = trendRecords.await()
+                        val ir = insightRecords.await()
+                        val iss = insightSessions.await()
+                        val ln = lastNight.await()
+                        val p = profile.await()
+                        val sr = sync.await()
+
+                        _state.value = _state.value.copy(
+                            isLoading = false,
+                            isOffline = false,
+                            targetBedtime = p.targetBedtime,
+                            lastNightRecord = ln,
+                            syncResult = sr,
+                            detailScores = buildScores(s.detailStart, dr, DETAIL_DAYS),
+                            detailCompletion = buildCompletionStatuses(
+                                s.detailStart, ds
+                            ),
+                            detailOnsets = buildOnsets(s.detailStart, dr, DETAIL_DAYS),
+                            detailTargets = buildTargets(s.detailStart, dr, DETAIL_DAYS, p.targetBedtime),
+                            variabilitySd = standardDeviationMinutes(dr),
+                            trendPoints = buildScores(s.trendStart, tr, TREND_DAYS),
+                            trendAverages = trailingAverages(buildScores(s.trendStart, tr, TREND_DAYS)),
+                            insightResult = insightUseCase.generate(ir, iss)
+                        )
                     }
-
-                    val dr = detailRecords.await()
-                    val ds = detailSessions.await()
-                    val tr = trendRecords.await()
-                    val ir = insightRecords.await()
-                    val iss = insightSessions.await()
-                    val ln = lastNight.await()
-                    val p = profile.await()
-                    val sr = sync.await()
-
+                } catch (e: Exception) {
+                    Log.e(TAG, "Analytics refresh failed", e)
                     _state.value = _state.value.copy(
                         isLoading = false,
-                        isOffline = false,
-                        targetBedtime = p.targetBedtime,
-                        lastNightRecord = ln,
-                        syncResult = sr,
-                        detailScores = buildScores(s.detailStart, dr, DETAIL_DAYS),
-                        detailCompletion = buildCompletionStatuses(
-                            s.detailStart, ds
-                        ),
-                        detailOnsets = buildOnsets(s.detailStart, dr, DETAIL_DAYS),
-                        detailTargets = buildTargets(s.detailStart, dr, DETAIL_DAYS, p.targetBedtime),
-                        variabilitySd = standardDeviationMinutes(dr),
-                        trendPoints = buildScores(s.trendStart, tr, TREND_DAYS),
-                        trendAverages = trailingAverages(buildScores(s.trendStart, tr, TREND_DAYS)),
-                        insightResult = insightUseCase.generate(ir, iss)
+                        isOffline = !networkObserver.checkNow()
                     )
                 }
-            } catch (e: Exception) {
-                Log.e(TAG, "Analytics refresh failed", e)
-                _state.value = _state.value.copy(
-                    isLoading = false,
-                    isOffline = !networkObserver.checkNow()
-                )
+            } finally {
+                syncInFlight = false
             }
         }
     }
