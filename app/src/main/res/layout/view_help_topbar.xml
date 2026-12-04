@@ -24,5 +24,6 @@
         android:text="@string/help_topbar_title"
         android:textColor="@color/white"
         android:textSize="18sp"
-        android:fontFamily="@font/poppinsbold" />
+        android:fontFamily="@font/poppinsbold"
+        android:textStyle="bold"/>
 </LinearLayout>

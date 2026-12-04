@@ -25,7 +25,8 @@
             android:paddingHorizontal="16dp"
             android:textColor="@color/noctra_label_grey"
             android:textSize="13sp"
-            android:fontFamily="@font/poppinsbold" />
+            android:fontFamily="@font/poppinsbold"
+            android:textStyle="bold"/>
 
         <LinearLayout
             android:id="@+id/helpRows"
