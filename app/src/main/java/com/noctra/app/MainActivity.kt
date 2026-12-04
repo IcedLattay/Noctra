@@ -1096,7 +1096,10 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
 
     override fun onTriggerMorningNotification() {
         lifecycleScope.launch {
-            com.noctra.app.workers.MorningNotificationScheduler.triggerIfMissingData(this@MainActivity)
+            com.noctra.app.workers.MorningNotificationScheduler.triggerIfNoData(
+                this@MainActivity,
+                com.noctra.app.data.repository.SleepSyncManager.SyncResult.NoData
+            )
         }
         Toast.makeText(
             this@MainActivity,
