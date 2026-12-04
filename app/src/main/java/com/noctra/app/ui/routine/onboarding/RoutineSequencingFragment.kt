@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import com.noctra.app.R
 import com.noctra.app.data.model.Activity
 import com.noctra.app.databinding.FragmentRoutineSequencingBinding
@@ -31,6 +32,7 @@ class RoutineSequencingFragment : Fragment() {
     private val viewModel: OnboardingViewModel by navGraphViewModels(R.id.nav_graph)
     private lateinit var adapter: RoutineSequencingAdapter
     private var confirmText: CharSequence = "Confirm" // original button text from the layout
+    private var stepSaving = false // true while Confirm waits for the onboarding step save
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -268,11 +270,30 @@ class RoutineSequencingFragment : Fragment() {
                 }
                 viewModel.saveEditedRoutine(userId)
             } else {
-                if (userId != null) {
-                    viewModel.updateStep(userId, 3)
-                    viewModel.saveDraft(userId)
+                if (userId == null) {
+                    findNavController().navigate(R.id.action_routineSequencing_to_healthGrant)
+                    return@setOnClickListener
                 }
-                findNavController().navigate(R.id.action_routineSequencing_to_healthGrant)
+                // Wait for the save; on failure stay on this step so Confirm retries
+                if (stepSaving) return@setOnClickListener // a reorder may re-enable the button
+                stepSaving = true
+                binding.btnConfirm.isEnabled = false
+                binding.btnConfirm.alpha = 0.5f
+                binding.btnConfirm.text = "Saving..."
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val saved = viewModel.saveStep(userId, 3, withDraft = true)
+                    stepSaving = false
+                    if (saved) {
+                        findNavController().navigate(R.id.action_routineSequencing_to_healthGrant)
+                    } else {
+                        val b = _binding ?: return@launch
+                        val ready = ActivitySelectionRules.isValid(viewModel.orderedActivities.value.size)
+                        b.btnConfirm.isEnabled = ready
+                        b.btnConfirm.alpha = if (ready) 1f else 0.5f
+                        b.btnConfirm.text = confirmText
+                        Snackbar.make(b.root, OnboardingStepSave.CONNECTION_ERROR, Snackbar.LENGTH_LONG).show()
+                    }
+                }
             }
         }
 

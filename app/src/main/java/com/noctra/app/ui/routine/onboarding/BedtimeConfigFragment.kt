@@ -8,6 +8,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.navGraphViewModels
+import com.google.android.material.snackbar.Snackbar
 import com.noctra.app.R
 import com.noctra.app.databinding.FragmentBedtimeConfigBinding
 import com.noctra.app.ui.common.BedtimePickerBottomSheet
@@ -71,12 +72,25 @@ class BedtimeConfigFragment : Fragment() {
             viewModel.setBedtime(currentBedtime)
 
             val userId = com.noctra.app.utils.UserSession.getUserId(requireContext())
-            if (userId != null) {
-                viewModel.updateStep(userId, 1)
-                viewModel.saveDraft(userId)
+            if (userId == null) {
+                findNavController().navigate(R.id.action_bedtimeConfig_to_activityLibrary)
+                return@setOnClickListener
             }
 
-            findNavController().navigate(R.id.action_bedtimeConfig_to_activityLibrary)
+            // Wait for the save; on failure stay on this step so Continue retries
+            val continueText = binding.btnContinue.text
+            binding.btnContinue.isEnabled = false
+            binding.btnContinue.text = "Saving..."
+            viewLifecycleOwner.lifecycleScope.launch {
+                if (viewModel.saveStep(userId, 1, withDraft = true)) {
+                    findNavController().navigate(R.id.action_bedtimeConfig_to_activityLibrary)
+                } else {
+                    val b = _binding ?: return@launch
+                    b.btnContinue.isEnabled = true
+                    b.btnContinue.text = continueText
+                    Snackbar.make(b.root, OnboardingStepSave.CONNECTION_ERROR, Snackbar.LENGTH_LONG).show()
+                }
+            }
         }
     }
 

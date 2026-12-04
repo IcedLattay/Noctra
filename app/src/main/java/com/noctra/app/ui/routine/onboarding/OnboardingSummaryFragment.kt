@@ -223,17 +223,23 @@ class OnboardingSummaryFragment : Fragment() {
                 // 5. Start sequential permission request
                 requestPermissionsSequentially()
 
-            }  catch (e: Exception) {
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // Screen closed mid-save: not a save failure, and the view is gone
+                throw e
+            } catch (e: Exception) {
             // Log the actual stacktrace
             android.util.Log.e("OnboardingSummary", "Save failed", e)
 
-            // Re-enable button on failure
-            binding.btnStartNoctra.isEnabled = true
-            binding.btnStartNoctra.text = "Start Using Noctra"
+            // Re-enable button on failure (the view may already be gone)
+            val b = _binding ?: return@launch
+            b.btnStartNoctra.isEnabled = true
+            b.btnStartNoctra.text = "Start Using Noctra"
 
+            // A dropped connection (supabase HttpRequestException) gets the
+            // same connection message as the other onboarding steps
             Snackbar.make(
-                binding.root,
-                com.noctra.app.utils.AuthErrorMapper.userMessage(e, "Something went wrong — please try again."),
+                b.root,
+                com.noctra.app.utils.AuthErrorMapper.userMessage(e, OnboardingStepSave.CONNECTION_ERROR),
                 Snackbar.LENGTH_LONG
             ).show()
         }
