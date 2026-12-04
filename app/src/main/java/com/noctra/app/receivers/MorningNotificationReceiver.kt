@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.noctra.app.utils.NotificationPreferences
 import com.noctra.app.workers.MorningNotificationScheduler
 import com.noctra.app.data.repository.SleepSyncManager
@@ -30,19 +31,24 @@ import java.time.LocalDate
 class MorningNotificationReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        Log.d("MorningNotif", "MorningNotificationReceiver.onReceive started")
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val syncDate = NotificationPreferences.getLastMorningSyncDate(context)
                 val today = LocalDate.now().toString()
+                Log.d("MorningNotif", "Receiver: persisted syncDate=$syncDate, today=$today")
 
                 // Only post if sync already ran today — guarantees the
                 // receiver never posts before sync completes.
                 if (syncDate != today) {
+                    Log.d("MorningNotif", "Receiver: sync date doesn't match today, withholding (sync may not have run yet)")
                     return@launch
                 }
 
                 val resultLabel = NotificationPreferences.getLastMorningSyncResult(context)
+                Log.d("MorningNotif", "Receiver: persisted resultLabel=$resultLabel")
+
                 // Only NoData triggers the notification. Any other result
                 // (Synced, PermissionDenied, HealthConnectUnavailable, Failed)
                 // is ignored by triggerIfNoData — we reconstruct a minimal
@@ -54,9 +60,11 @@ class MorningNotificationReceiver : BroadcastReceiver() {
                     )
                 }
 
+                Log.d("MorningNotif", "Receiver: calling triggerIfNoData with result=$result")
                 MorningNotificationScheduler.triggerIfNoData(context, result)
+                Log.d("MorningNotif", "Receiver: triggerIfNoData returned (posted if NoData + guard passed)")
             } catch (e: Exception) {
-                android.util.Log.e("MorningNotif", "Receiver failed", e)
+                Log.e("MorningNotif", "Receiver failed", e)
             } finally {
                 pendingResult.finish()
             }
