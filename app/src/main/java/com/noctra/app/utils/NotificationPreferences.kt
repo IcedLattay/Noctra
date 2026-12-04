@@ -103,5 +103,16 @@ object NotificationPreferences {
             remove(KEY_LAST_MORNING_SYNC_RESULT)
             remove(KEY_LAST_MORNING_SYNC_DATE)
         }.apply()
+
+        // Also clear companion morning recap shown state from "noctra_prefs"
+        val companionPrefs = context.getSharedPreferences("noctra_prefs", Context.MODE_PRIVATE)
+        val editor = companionPrefs.edit()
+        editor.remove("last_shown_sleep_date")
+        for (key in companionPrefs.all.keys) {
+            if (key.startsWith("recap_state_")) {
+                editor.remove(key)
+            }
+        }
+        editor.apply()
     }
 }
