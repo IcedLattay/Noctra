@@ -46,6 +46,7 @@ interface DebugPanelListener {
     fun onToggleForceHealthConnectUnavailable(enabled: Boolean)
     fun onToggleForceSynced(enabled: Boolean)
     fun onTriggerMorningNotification()
+    fun onResetNotificationGuard()
 }
 
 class DebugPanelFragment : Fragment() {
@@ -123,6 +124,10 @@ class DebugPanelFragment : Fragment() {
 
         view.findViewById<MaterialButton>(R.id.btn_trigger_morning_notification).setOnClickListener {
             listener?.onTriggerMorningNotification()
+        }
+
+        view.findViewById<MaterialButton>(R.id.btn_reset_notification_guard).setOnClickListener {
+            listener?.onResetNotificationGuard()
         }
 
         // Section 4: Gamification

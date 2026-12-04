@@ -1096,21 +1096,40 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
 
     override fun onTriggerMorningNotification() {
         lifecycleScope.launch {
-            // Persist NoData + today (simulates what MorningSyncWorker does after sync)
+            val userId = com.noctra.app.utils.UserSession.getUserId(applicationContext) ?: return@launch
+            val result = com.noctra.app.data.repository.SleepSyncManager()
+                .syncSessionDate(userId, java.time.LocalDate.now().minusDays(1))
+            // Persist result + today (same as MorningSyncWorker does after sync)
             val today = java.time.LocalDate.now().toString()
             com.noctra.app.utils.NotificationPreferences.setLastMorningSyncResult(
                 this@MainActivity,
-                "NoData",
+                when (result) {
+                    is com.noctra.app.data.repository.SleepSyncManager.SyncResult.Synced -> "Synced"
+                    com.noctra.app.data.repository.SleepSyncManager.SyncResult.NoData -> "NoData"
+                    com.noctra.app.data.repository.SleepSyncManager.SyncResult.PermissionDenied -> "PermissionDenied"
+                    com.noctra.app.data.repository.SleepSyncManager.SyncResult.HealthConnectUnavailable -> "HealthConnectUnavailable"
+                    is com.noctra.app.data.repository.SleepSyncManager.SyncResult.Failed -> "Failed"
+                },
                 today
             )
             com.noctra.app.workers.MorningNotificationScheduler.triggerIfNoData(
                 this@MainActivity,
-                com.noctra.app.data.repository.SleepSyncManager.SyncResult.NoData
+                result
             )
         }
         Toast.makeText(
             this@MainActivity,
-            "Morning notification trigger ran (persisted NoData + today, check shade if data missing)",
+            "Morning notification trigger ran (real sync, check shade if NoData)",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    override fun onResetNotificationGuard() {
+        com.noctra.app.utils.NotificationPreferences.resetNotificationGuard(this@MainActivity)
+        com.noctra.app.workers.MorningNotificationScheduler.cancelPostedNotification(this@MainActivity)
+        Toast.makeText(
+            this@MainActivity,
+            "Notification guard + persisted result reset (test receiver path again)",
             Toast.LENGTH_SHORT
         ).show()
     }

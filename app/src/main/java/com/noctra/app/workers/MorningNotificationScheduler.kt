@@ -164,6 +164,11 @@ object MorningNotificationScheduler {
         alarmManager.cancel(pendingIntent)
     }
 
+    /** Cancels a posted morning notification (AC 6: dashboard and notification never disagree). */
+    fun cancelPostedNotification(context: Context) {
+        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+    }
+
     /** Computes the next 9:00 AM LocalDateTime. */
     internal fun computeNextTrigger(
         now: LocalDateTime = LocalDateTime.now()
