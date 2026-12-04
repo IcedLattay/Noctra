@@ -89,9 +89,39 @@ class OnboardingViewModel : ViewModel() {
 
     // ─── Onboarding steps ───────────────────────────────────────────────────
 
+    /**
+     * Saves onboarding progress before the screen moves on. With [withDraft],
+     * the bedtime + activity draft is saved first, then the step number.
+     * Waits for the network and never throws a network error: returns false
+     * so the screen can stay on the same step, show
+     * [OnboardingStepSave.CONNECTION_ERROR] and let the user retry.
+     * Used by every onboarding Next/Continue/Confirm button.
+     */
+    suspend fun saveStep(userId: String, step: Int, withDraft: Boolean): Boolean {
+        val error = OnboardingStepSave.run(
+            saveDraft = if (withDraft) ({ writeDraft(userId) }) else null,
+            saveStep = { profileRepository.updateOnboardingStep(userId, step) }
+        )
+        if (error != null) {
+            android.util.Log.e("OnboardingViewModel", "Failed to save onboarding step $step", error)
+        }
+        return error == null
+    }
+
+    /**
+     * Fire-and-forget step save, kept for existing callers (the onboarding
+     * buttons now use [saveStep]). A network failure is logged, never thrown:
+     * before, a dropped connection here crashed the app.
+     */
     fun updateStep(userId: String, step: Int) {
         viewModelScope.launch {
-            profileRepository.updateOnboardingStep(userId, step)
+            val error = OnboardingStepSave.run(
+                saveDraft = null,
+                saveStep = { profileRepository.updateOnboardingStep(userId, step) }
+            )
+            if (error != null) {
+                android.util.Log.e("OnboardingViewModel", "Failed to save onboarding step $step", error)
+            }
         }
     }
 
@@ -102,16 +132,23 @@ class OnboardingViewModel : ViewModel() {
 
     private var draftRestored = false
 
+    private suspend fun writeDraft(userId: String) {
+        val ids = _orderedActivities.value
+            .ifEmpty { _selectedActivities.value }
+            .map { it.activityId }
+        profileRepository.saveDraft(userId, _targetBedtime.value, ids)
+    }
+
+    /**
+     * Fire-and-forget draft save, kept for existing callers (the onboarding
+     * buttons now save the draft through [saveStep]). Best-effort: a network
+     * failure is logged, never thrown.
+     */
     fun saveDraft(userId: String) {
         viewModelScope.launch {
-            try {
-                val ids = _orderedActivities.value
-                    .ifEmpty { _selectedActivities.value }
-                    .map { it.activityId }
-                profileRepository.saveDraft(userId, _targetBedtime.value, ids)
-            } catch (e: Exception) {
-                // Drafts are best-effort; the in-memory state is authoritative
-                // until Summary persists everything
+            val error = OnboardingStepSave.run(saveDraft = null, saveStep = { writeDraft(userId) })
+            if (error != null) {
+                android.util.Log.e("OnboardingViewModel", "Failed to save onboarding draft", error)
             }
         }
     }

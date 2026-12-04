@@ -6,12 +6,16 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.StringRes
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.navGraphViewModels
+import com.google.android.material.snackbar.Snackbar
 import com.noctra.app.R
 import com.noctra.app.databinding.FragmentSetupInstructionsBinding
+import com.noctra.app.ui.routine.onboarding.OnboardingStepSave
 import com.noctra.app.ui.routine.onboarding.OnboardingViewModel
 import com.noctra.app.utils.UserSession
+import kotlinx.coroutines.launch
 
 class SetupInstructionsFragment : Fragment() {
 
@@ -59,15 +63,30 @@ class SetupInstructionsFragment : Fragment() {
             if (arguments?.getBoolean("settingsMode", false) == true) {
                 findNavController().popBackStack()
             } else {
-                saveStep(5)
-                findNavController().navigate(R.id.action_setupInstructions_to_onboardingSummary)
+                saveStepAndContinue(5)
             }
         }
     }
 
-    private fun saveStep(step: Int) {
-        UserSession.getUserId(requireContext())?.let { userId ->
-            onboardingViewModel.updateStep(userId, step)
+    // Wait for the save; on failure stay on this step so Continue retries
+    private fun saveStepAndContinue(step: Int) {
+        val userId = UserSession.getUserId(requireContext())
+        if (userId == null) {
+            findNavController().navigate(R.id.action_setupInstructions_to_onboardingSummary)
+            return
+        }
+        val continueText = binding.btnContinue.text
+        binding.btnContinue.isEnabled = false
+        binding.btnContinue.text = "Saving..."
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (onboardingViewModel.saveStep(userId, step, withDraft = false)) {
+                findNavController().navigate(R.id.action_setupInstructions_to_onboardingSummary)
+            } else {
+                val b = _binding ?: return@launch
+                b.btnContinue.isEnabled = true
+                b.btnContinue.text = continueText
+                Snackbar.make(b.root, OnboardingStepSave.CONNECTION_ERROR, Snackbar.LENGTH_LONG).show()
+            }
         }
     }
 

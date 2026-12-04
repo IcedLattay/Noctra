@@ -10,8 +10,10 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import kotlinx.coroutines.launch
 import androidx.navigation.navGraphViewModels
+import com.google.android.material.snackbar.Snackbar
 import com.noctra.app.R
 import com.noctra.app.databinding.FragmentHealthGrantBinding
+import com.noctra.app.ui.routine.onboarding.OnboardingStepSave
 import com.noctra.app.ui.routine.onboarding.OnboardingViewModel
 import com.noctra.app.utils.HealthConnectPermissionHelper
 import com.noctra.app.utils.UserSession
@@ -21,6 +23,7 @@ class HealthGrantFragment : Fragment() {
     private var _binding: FragmentHealthGrantBinding? = null
     private val binding get() = _binding!!
     private val onboardingViewModel: OnboardingViewModel by navGraphViewModels(R.id.nav_graph)
+    private var stepSaving = false // true while the step-4 save is in flight
 
     /**
      * Launches Health Connect's system permission screen. The result is the set
@@ -45,6 +48,7 @@ class HealthGrantFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         binding.btnGrant.setOnClickListener {
+            if (stepSaving) return@setOnClickListener // step save in flight
             when {
                 HealthConnectPermissionHelper.isAvailable(requireContext()) -> {
                     setGrantLoading(true)
@@ -82,6 +86,7 @@ class HealthGrantFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         refreshUiState()
+        if (stepSaving) setGrantLoading(true) // keep "Opening…" until the step save finishes
     }
 
     // Loading state: dimmed + "Opening…" text + trailing spinner. The
@@ -149,10 +154,31 @@ class HealthGrantFragment : Fragment() {
      * management happens via Health Settings.)
      */
     private fun advanceAfterHealthFlow() {
-        UserSession.getUserId(requireContext())?.let { userId ->
-            onboardingViewModel.updateStep(userId, 4)
+        val userId = UserSession.getUserId(requireContext())
+        if (userId == null) {
+            findNavController().navigate(R.id.action_healthGrant_to_setupInstructions)
+            return
         }
-        findNavController().navigate(R.id.action_healthGrant_to_setupInstructions)
+        // Wait for the save; on failure stay here so tapping Grant retries
+        // (Health Connect answers at once when nothing is left to grant).
+        if (stepSaving) return
+        stepSaving = true
+        _binding?.let { setGrantLoading(true) }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val saved = onboardingViewModel.saveStep(userId, 4, withDraft = false)
+            stepSaving = false
+            if (saved) {
+                findNavController().navigate(R.id.action_healthGrant_to_setupInstructions)
+            } else {
+                if (_binding == null) return@launch
+                refreshUiState()
+                Snackbar.make(
+                    binding.root,
+                    OnboardingStepSave.CONNECTION_ERROR,
+                    Snackbar.LENGTH_LONG
+                ).show()
+            }
+        }
     }
 
     override fun onDestroyView() {
