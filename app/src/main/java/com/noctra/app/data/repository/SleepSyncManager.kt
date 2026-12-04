@@ -160,10 +160,13 @@ class SleepSyncManager {
         // forced failure wins if both are on.
         if (DebugSyncFault.forceSynced) {
             Log.w(TAG, "DebugSyncFault.forceSynced set — returning synthetic Synced")
-            return SyncResult.Synced(
-                DebugSyncFault.syncedRecord(userId, sessionDate),
-                isPartial = false
-            )
+            val record = DebugSyncFault.syncedRecord(userId, sessionDate)
+            try {
+                sleepRecordRepository.insertRecord(record)
+            } catch (e: Exception) {
+                Log.e(TAG, "Force-synced record insert failed", e)
+            }
+            return SyncResult.Synced(record, isPartial = false)
         }
 
         if (!isHealthConnectAvailable()) {
