@@ -1082,4 +1082,13 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
             Toast.LENGTH_SHORT
         ).show()
     }
+
+    override fun onToggleForceSynced(enabled: Boolean) {
+        com.noctra.app.utils.DebugSyncFault.forceSynced = enabled
+        Toast.makeText(
+            this@MainActivity,
+            if (enabled) "Next sync will return Synced (debug)" else "Force-synced off",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
 }

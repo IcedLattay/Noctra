@@ -155,6 +155,17 @@ class SleepSyncManager {
             )
         }
 
+        // DEBUG-ONLY: force a Synced outcome so mockups 1/2 can be reached
+        // without real Health Connect data. Checked after forceFailure so a
+        // forced failure wins if both are on.
+        if (DebugSyncFault.forceSynced) {
+            Log.w(TAG, "DebugSyncFault.forceSynced set — returning synthetic Synced")
+            return SyncResult.Synced(
+                DebugSyncFault.syncedRecord(userId, sessionDate),
+                isPartial = false
+            )
+        }
+
         if (!isHealthConnectAvailable()) {
             Log.w(TAG, "Health Connect unavailable")
             HealthConnectPermissionHelper.logDiagnostics(NoctraApplication.instance)

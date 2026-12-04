@@ -146,6 +146,17 @@
                     <TextView
                         style="@style/DebugDescription"
                         android:text="When on, the sync reports Health Connect as unavailable so mockup 8 (&quot;isn't installed&quot; + Install) can be reached without uninstalling HC from the emulator. Leaves every other outcome untouched." />
+
+                    <View style="@style/DebugDivider" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switch_force_synced"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Force Synced" />
+                    <TextView
+                        style="@style/DebugDescription"
+                        android:text="When on, the sync returns a synthetic Synced outcome (score 82, 8 h 4 m) so mockups 1/2 can be reached without real Health Connect data. Leaves every other outcome untouched." />
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 
