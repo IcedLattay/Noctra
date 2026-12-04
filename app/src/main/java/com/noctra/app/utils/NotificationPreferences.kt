@@ -10,6 +10,8 @@ object NotificationPreferences {
     private const val KEY_CACHED_DURATION = "cached_routine_duration"
     private const val KEY_LAST_WIND_DOWN_FIRE = "last_wind_down_fire_app_day"
     private const val KEY_LAST_MORNING_FIRE = "last_morning_fire_app_day"
+    private const val KEY_LAST_MORNING_SYNC_RESULT = "last_morning_sync_result"
+    private const val KEY_LAST_MORNING_SYNC_DATE = "last_morning_sync_date"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -72,4 +74,25 @@ object NotificationPreferences {
 
     fun getLastMorningFireDay(context: Context): String? =
         prefs(context).getString(KEY_LAST_MORNING_FIRE, null)
+
+    // ─── Morning sync result persistence (FR-3.5) ───────────────────────────
+    // MorningSyncWorker writes the SyncResult + date here after sync completes.
+    // MorningNotificationReceiver reads it to guarantee ordering: the receiver
+    // only posts if sync already ran today AND the result was NoData.
+    fun setLastMorningSyncResult(
+        context: Context,
+        result: String,
+        syncDate: String
+    ) {
+        prefs(context).edit().apply {
+            putString(KEY_LAST_MORNING_SYNC_RESULT, result)
+            putString(KEY_LAST_MORNING_SYNC_DATE, syncDate)
+        }.apply()
+    }
+
+    fun getLastMorningSyncResult(context: Context): String? =
+        prefs(context).getString(KEY_LAST_MORNING_SYNC_RESULT, null)
+
+    fun getLastMorningSyncDate(context: Context): String? =
+        prefs(context).getString(KEY_LAST_MORNING_SYNC_DATE, null)
 }

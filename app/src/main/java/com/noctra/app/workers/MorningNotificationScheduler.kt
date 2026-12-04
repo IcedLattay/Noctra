@@ -11,10 +11,10 @@ import androidx.core.content.ContextCompat
 import androidx.navigation.NavDeepLinkBuilder
 import com.noctra.app.NoctraApplication
 import com.noctra.app.R
-import com.noctra.app.data.repository.SleepRecordRepository
-import com.noctra.app.receivers.MorningNotificationReceiver
+import com.noctra.app.data.repository.SleepSyncManager
 import com.noctra.app.utils.NotificationPreferences
 import com.noctra.app.utils.UserSession
+import com.noctra.app.ui.common.SyncStateUi
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -25,7 +25,7 @@ import java.time.ZoneId
  *
  * Schedules the morning "missing sleep data" notification alarm.
  * Fires once per app-day at a fixed morning time (9:00 AM) when sleep data
- * for last night is missing (NoData or no record).
+ * for last night is missing (SyncResult.NoData).
  *
  * Call sites:
  *   - MainActivity.onCreate() (cold start, fully onboarded)
@@ -40,34 +40,28 @@ object MorningNotificationScheduler {
     private const val NOTIFICATION_ID = 2001
 
     /**
-     * Checks whether sleep data exists for last night and, if missing, posts
-     * the morning notification on CHANNEL_MORNING. Respects the one-per-app-day
-     * guard and the user's morning-notification toggle. Used both by the alarm
-     * receiver and by the debug panel trigger.
+     * Posts the morning "missing sleep data" notification if [syncResult] is
+     * [SyncResult.NoData]. Respects the one-per-app-day guard and the user's
+     * morning-notification toggle. Used by both MorningSyncWorker (after sync
+     * completes) and MorningNotificationReceiver (alarm fires).
+     *
+     * Guarantees AC 2 (no duplicate request): the one-per-app-day guard in
+     * [NotificationPreferences] ensures at most one notification per day.
      */
-    suspend fun triggerIfMissingData(context: Context) {
+    suspend fun triggerIfNoData(context: Context, syncResult: SleepSyncManager.SyncResult) {
+        // Only post for NoData — never for Synced, PermissionDenied,
+        // HealthConnectUnavailable, or Failed (FR-3.5 AC).
+        if (syncResult !is SleepSyncManager.SyncResult.NoData) return
+
         // Only if morning notifications are enabled
         if (!NotificationPreferences.isMorningScoreEnabled(context)) return
-
-        // Only proceed if user is logged in
-        val userId = UserSession.getUserId(context) ?: return
 
         // One pop per app-day guard
         val today = LocalDateTime.now().toLocalDate().toString()
         val firedDay = NotificationPreferences.getLastMorningFireDay(context)
         if (firedDay != null && firedDay == today) return
 
-        // Check if sleep data exists for last night
-        val yesterday = LocalDate.now().minusDays(1)
-        val existing = SleepRecordRepository()
-            .getRecordsInRange(userId, yesterday.toString(), yesterday.toString())
-            .firstOrNull()
-
-        if (existing != null) return
-
-        // Stamp this app-day as fired BEFORE posting
-        NotificationPreferences.setLastMorningFireDay(context, today)
-
+        // Post notification
         val pendingIntent: PendingIntent = NavDeepLinkBuilder(context)
             .setGraph(R.navigation.nav_graph)
             .setDestination(R.id.analyticsDashboardFragment)
@@ -79,8 +73,8 @@ object MorningNotificationScheduler {
         )
             .setSmallIcon(R.drawable.ic_summary_moon)
             .setColor(ContextCompat.getColor(context, R.color.noctra_purple))
-            .setContentTitle("Sleep data missing for last night")
-            .setContentText("Open Gadgetbridge to sync your sleep data.")
+            .setContentTitle(SyncStateUi.HEADING) // "No sleep data found for last night."
+            .setContentText(SyncStateUi.NO_DATA_BODY) // "Sleep score and XP aren't available yet. Open your companion app to sync."
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
@@ -92,6 +86,9 @@ object MorningNotificationScheduler {
         } catch (e: SecurityException) {
             // Permission not granted on API 33+
         }
+
+        // Stamp this app-day as fired BEFORE returning
+        NotificationPreferences.setLastMorningFireDay(context, today)
     }
 
     /**
@@ -115,7 +112,7 @@ object MorningNotificationScheduler {
         val triggerAt = computeNextTrigger()
 
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, MorningNotificationReceiver::class.java)
+        val intent = Intent(context, com.noctra.app.receivers.MorningNotificationReceiver::class.java)
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             1,
@@ -157,7 +154,7 @@ object MorningNotificationScheduler {
     /** Cancels any previously scheduled morning notification alarm. */
     fun cancel(context: Context) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, MorningNotificationReceiver::class.java)
+        val intent = Intent(context, com.noctra.app.receivers.MorningNotificationReceiver::class.java)
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             1,
