@@ -24,7 +24,7 @@
             android:layout_marginBottom="4dp"
             android:textColor="@color/noctra_purple_dark"
             android:textSize="14sp"
-            android:textStyle="bold"
+            android:fontFamily="@font/poppinsbold"
             android:visibility="gone" />
 
         <LinearLayout

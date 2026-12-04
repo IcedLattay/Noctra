@@ -144,4 +144,65 @@ class HelpTextParseTest {
         val raw = "==%1\$s's settings== or ==through your device's settings=="
         assertEquals("%1\$s's settings or through your device's settings", joined(raw))
     }
+
+    @Test
+    fun `every bold pair in the XML becomes exactly one BOLD segment`() {
+        for ((name, raw) in helpStrings()) {
+            val markerCount = (raw.length - raw.replace("**", "").length) / 4
+            val boldCount = HelpText.parse(raw).count { it.kind == HelpText.Kind.BOLD }
+            assertEquals("[$name] ** pairs vs BOLD segments", markerCount, boldCount)
+        }
+    }
+
+    @Test
+    fun `every chip in the XML parses to a segment without '=' or delimiters`() {
+        for ((name, raw) in helpStrings()) {
+            val chipCount = (raw.length - raw.replace("==", "").length) / 2
+            val chips = HelpText.parse(raw).filter { it.kind == HelpText.Kind.CHIP }
+            assertEquals("[$name] == pairs vs CHIP segments", chipCount / 2, chips.size)
+            chips.forEach {
+                assertFalse("[$name] chip payload still has '='", it.text.contains('='))
+            }
+        }
+    }
+
+    @Test
+    fun `bare percent cells stay single PLAIN segments`() {
+        // Guards the renderer-side getString trap: cells like "50%" must be
+        // plain text the fragment never passes through String.format.
+        for (cell in listOf("50%", "30%", "20%", "100% duration")) {
+            val parsed = HelpText.parse(cell)
+            assertEquals("[$cell] one PLAIN segment", 1, parsed.size)
+            assertEquals(HelpText.Kind.PLAIN, parsed.single().kind)
+            assertEquals(cell, parsed.single().text)
+        }
+    }
+
+    @Test
+    fun `A-series article strings carry their bold markers as BOLD segments`() {
+        val byName = helpStrings().toMap()
+        val cases = mapOf(
+            // intro lines: plain → bold → plain
+            "help_a2_intro" to listOf(HelpText.Kind.PLAIN, HelpText.Kind.BOLD, HelpText.Kind.PLAIN),
+            "help_a3_intro" to listOf(HelpText.Kind.PLAIN, HelpText.Kind.BOLD, HelpText.Kind.PLAIN),
+            "help_a4_intro" to listOf(HelpText.Kind.PLAIN, HelpText.Kind.BOLD, HelpText.Kind.PLAIN, HelpText.Kind.BOLD, HelpText.Kind.PLAIN),
+            "help_a5_intro" to listOf(HelpText.Kind.PLAIN, HelpText.Kind.BOLD, HelpText.Kind.PLAIN, HelpText.Kind.BOLD, HelpText.Kind.PLAIN),
+            // footer: plain text, bold navigation path, trailing period
+            "help_a1_footer" to listOf(HelpText.Kind.PLAIN, HelpText.Kind.BOLD, HelpText.Kind.PLAIN),
+            // bullet starts with bold, rest plain
+            "help_a5_edit_b1" to listOf(HelpText.Kind.BOLD, HelpText.Kind.PLAIN),
+            // earning card body: two bold spans
+            "help_a4_earn_body" to listOf(
+                HelpText.Kind.PLAIN, HelpText.Kind.BOLD, HelpText.Kind.PLAIN,
+                HelpText.Kind.BOLD, HelpText.Kind.PLAIN,
+            ),
+            // A1 check/cross items are marker-free
+            "help_a1_works_1" to listOf(HelpText.Kind.PLAIN),
+            "help_a1_wont_5" to listOf(HelpText.Kind.PLAIN),
+        )
+        for ((name, expected) in cases) {
+            val raw = byName[name] ?: throw AssertionError("missing string $name")
+            assertEquals("[$name] segment kinds", expected, HelpText.parse(raw).map { it.kind })
+        }
+    }
 }

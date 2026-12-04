@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Check/cross row: rounded-square badge (bg + icon swapped in code) + label. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingVertical="5dp">
+
+    <ImageView
+        android:id="@+id/ivBadge"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_marginEnd="10dp"
+        android:background="@drawable/bg_help_badge_green"
+        android:contentDescription="@null"
+        android:padding="4dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_check"
+        android:tint="@color/white" />
+
+    <TextView
+        android:id="@+id/tvBadgeLabel"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:fontFamily="@font/poppinsregular"
+        android:textColor="#1C1C1E"
+        android:textSize="14sp" />
+</LinearLayout>

@@ -26,9 +26,9 @@
             android:text="!"
             android:textColor="@color/black"
             android:textSize="13sp"
-            android:textStyle="bold" />
+            android:fontFamily="@font/poppinsbold" />
 
-        <TextView
+        <TextView android:fontFamily="@font/poppinsregular"
             android:id="@+id/tvNote"
             android:layout_width="0dp"
             android:layout_height="wrap_content"

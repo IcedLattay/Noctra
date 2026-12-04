@@ -39,9 +39,9 @@
                     android:text="@string/help_home_heading"
                     android:textColor="@color/noctra_purple_dark"
                     android:textSize="18sp"
-                    android:textStyle="bold" />
+                    android:fontFamily="@font/poppinsbold" />
 
-                <TextView
+                <TextView android:fontFamily="@font/poppinsregular"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/help_home_topics"

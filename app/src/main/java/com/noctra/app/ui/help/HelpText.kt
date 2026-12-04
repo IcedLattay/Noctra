@@ -12,14 +12,15 @@ import android.text.style.UnderlineSpan
 /**
  * Inline markup renderer for help copy stored in strings_help_center.xml.
  *
- * - `==text==`   yellow-highlighted chip
+ * - `==text==`   yellow-highlighted chip, **bold**
  * - `**text**`   bold
  * - `[label ↗]`  external link style (purple, underlined)
  *
  * Parsing is a pure left-to-right scan in [parse] (unit-tested on the JVM
  * against every string in strings_help_center.xml); [render] only maps the
  * parsed segments onto spans. An unmatched or malformed marker is plain
- * text — it never throws.
+ * text — it never throws. [render] takes the app's Poppins faces so every
+ * span carries the family explicitly (null faces are allowed for JVM tests).
  *
  * Links: no URL was supplied for any link in the spec, so a link is styled
  * only and never becomes clickable — tapping it does nothing, cannot crash,
@@ -101,20 +102,39 @@ object HelpText {
         return out
     }
 
-    fun render(raw: String): CharSequence {
+    fun render(raw: String, regular: Typeface? = null, bold: Typeface? = null): CharSequence {
         val builder = SpannableStringBuilder()
         for (segment in parse(raw)) {
             val start = builder.length
             builder.append(segment.text)
             val end = builder.length
-            when (segment.kind) {
-                Kind.PLAIN -> Unit
-                Kind.CHIP -> builder.setSpan(
-                    BackgroundColorSpan(CHIP_BG),
+            val isBoldSegment = segment.kind == Kind.CHIP || segment.kind == Kind.BOLD
+            val face = if (isBoldSegment) (bold ?: regular) else regular
+            if (face != null) {
+                builder.setSpan(
+                    android.text.style.TypefaceSpan(face),
                     start,
                     end,
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
                 )
+            }
+            when (segment.kind) {
+                Kind.PLAIN -> Unit
+                Kind.CHIP -> {
+                    builder.setSpan(
+                        BackgroundColorSpan(CHIP_BG),
+                        start,
+                        end,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+                    // Chips are bold as well as highlighted (global style change).
+                    builder.setSpan(
+                        StyleSpan(Typeface.BOLD),
+                        start,
+                        end,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+                }
                 Kind.BOLD -> builder.setSpan(
                     StyleSpan(Typeface.BOLD),
                     start,

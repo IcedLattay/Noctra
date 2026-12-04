@@ -5,8 +5,11 @@ import com.noctra.app.R
 
 /** Target for a row on the S1 home. Rows without a target are no-ops. */
 sealed class HelpRowTarget {
-    /** The only wired row in this change: brand selection (S2). */
+    /** The brand-selection flow (S2). */
     object BrandSelection : HelpRowTarget()
+
+    /** One of the built articles (A1–A5) — carries the article id. */
+    data class Article(val articleId: String) : HelpRowTarget()
 
     /** Not built (S7–S9, other categories, …) — tapping must do nothing. */
     object NoOp : HelpRowTarget()
@@ -30,6 +33,13 @@ object HelpContent {
     const val ARTICLE_PERMISSIONS = "permissions" // S4 (one shared article)
     const val ARTICLE_CONNECTION = "connection" // S5 (per app)
     const val ARTICLE_SYNC = "sync" // S6 (per app)
+
+    // A1–A5 — the five new articles (static, no app segment).
+    const val ARTICLE_DONT_SETUP = "dont_setup" // A1
+    const val ARTICLE_STREAKS = "streaks" // A2
+    const val ARTICLE_SCORE = "score" // A3
+    const val ARTICLE_TOKENS_LEVEL = "tokens_level" // A4
+    const val ARTICLE_CHANGE_ROUTINE = "change_routine" // A5
 
     const val APP_GADGETBRIDGE = "gadgetbridge"
     const val APP_SAMSUNG = "samsung_health"
@@ -59,63 +69,40 @@ object HelpContent {
         else -> APP_GADGETBRIDGE // Garmin, Amazfit, Huawei, Xiaomi / Redmi
     }
 
-    /** S1 — all 7 categories; only the marked row has a target. */
+    /**
+     * S1 — the home after the leader's mockup change: 4 cards / 7 rows.
+     * Notifications, Your Shleepy Companion and Account are removed.
+     */
     val categories: List<HelpCategory> = listOf(
         HelpCategory(
             R.string.help_cat_sleep_data,
             highlighted = true,
             rows = listOf(
                 HelpRow(R.string.help_row_no_sleep_data, HelpRowTarget.BrandSelection),
-                HelpRow(R.string.help_row_start_capturing, HelpRowTarget.NoOp), // S7–S9 not in this change
-                HelpRow(R.string.help_row_dont_setup, HelpRowTarget.NoOp), // article not built
+                HelpRow(R.string.help_row_start_capturing, HelpRowTarget.NoOp), // TODO(❓): S7–S9 article not built
+                HelpRow(R.string.help_row_dont_setup, HelpRowTarget.Article(ARTICLE_DONT_SETUP)),
             ),
         ),
         HelpCategory(
             R.string.help_cat_streaks,
             highlighted = false,
             rows = listOf(
-                HelpRow(R.string.help_row_miss_night, HelpRowTarget.NoOp),
-                HelpRow(R.string.help_row_dream_tokens, HelpRowTarget.NoOp),
-                HelpRow(R.string.help_row_what_buy, HelpRowTarget.NoOp),
+                HelpRow(R.string.help_row_streaks_work, HelpRowTarget.Article(ARTICLE_STREAKS)),
+                HelpRow(R.string.help_row_tokens_level, HelpRowTarget.Article(ARTICLE_TOKENS_LEVEL)),
             ),
         ),
         HelpCategory(
             R.string.help_cat_routine,
             highlighted = false,
             rows = listOf(
-                HelpRow(R.string.help_row_set_routine, HelpRowTarget.NoOp),
-                HelpRow(R.string.help_row_edit_routine, HelpRowTarget.NoOp),
-                HelpRow(R.string.help_row_quick_routine, HelpRowTarget.NoOp),
-            ),
-        ),
-        HelpCategory(
-            R.string.help_cat_notifications,
-            highlighted = false,
-            rows = listOf(
-                HelpRow(R.string.help_row_wind_down, HelpRowTarget.NoOp),
-                HelpRow(R.string.help_row_morning_nudge, HelpRowTarget.NoOp),
-                HelpRow(R.string.help_row_change_times, HelpRowTarget.NoOp),
+                HelpRow(R.string.help_row_change_routine, HelpRowTarget.Article(ARTICLE_CHANGE_ROUTINE)),
             ),
         ),
         HelpCategory(
             R.string.help_cat_insights,
             highlighted = false,
             rows = listOf(
-                HelpRow(R.string.help_row_score_calc, HelpRowTarget.NoOp),
-                HelpRow(R.string.help_row_no_data_mean, HelpRowTarget.NoOp),
-            ),
-        ),
-        HelpCategory(
-            R.string.help_cat_companion,
-            highlighted = false,
-            rows = listOf(HelpRow(R.string.help_row_levelling, HelpRowTarget.NoOp)),
-        ),
-        HelpCategory(
-            R.string.help_cat_account,
-            highlighted = false,
-            rows = listOf(
-                HelpRow(R.string.help_row_sign_out, HelpRowTarget.NoOp),
-                HelpRow(R.string.help_row_data_stored, HelpRowTarget.NoOp),
+                HelpRow(R.string.help_row_score_calc, HelpRowTarget.Article(ARTICLE_SCORE)),
             ),
         ),
     )
@@ -127,10 +114,31 @@ object HelpContent {
         else -> null
     }
 
+    /**
+     * Per-article breadcrumb for the A-series articles: [category, title],
+     * null = legacy S4–S6 breadcrumb (base › app › title, handled by the
+     * fragment). Unknown/empty id also returns null → empty breadcrumb, no crash.
+     */
+    fun breadcrumbFor(articleId: String?): List<Int>? = when (articleId) {
+        ARTICLE_DONT_SETUP -> listOf(R.string.help_cat_sleep_data, R.string.help_row_dont_setup)
+        // TODO(❓): the mockup shows this article under "Sleep Data Capturing",
+        // not "Streaks & Rewards" — copied exactly as the leader wrote it.
+        ARTICLE_STREAKS -> listOf(R.string.help_cat_sleep_data, R.string.help_row_streaks_work)
+        ARTICLE_SCORE -> listOf(R.string.help_cat_insights, R.string.help_row_score_calc)
+        ARTICLE_TOKENS_LEVEL -> listOf(R.string.help_cat_streaks, R.string.help_row_tokens_level)
+        ARTICLE_CHANGE_ROUTINE -> listOf(R.string.help_cat_routine, R.string.help_row_change_routine)
+        else -> null
+    }
+
     fun blocksFor(articleId: String?, appId: String): List<Block> = when (articleId) {
         ARTICLE_PERMISSIONS -> permissionBlocks() // identical under all 3 apps
         ARTICLE_CONNECTION -> connectionBlocks(appOrDefault(appId))
         ARTICLE_SYNC -> syncBlocks(appOrDefault(appId))
+        ARTICLE_DONT_SETUP -> dontSetupBlocks()
+        ARTICLE_STREAKS -> streaksBlocks()
+        ARTICLE_SCORE -> scoreBlocks()
+        ARTICLE_TOKENS_LEVEL -> tokensLevelBlocks()
+        ARTICLE_CHANGE_ROUTINE -> changeRoutineBlocks()
         else -> emptyList() // missing/unknown article: render nothing, never crash
     }
 
@@ -275,4 +283,137 @@ object HelpContent {
             Block.Steps(startAt = 2, items = secondCard),
         )
     }
+
+    // A1 — What if I don't set up sleep data capturing?
+    private fun dontSetupBlocks(): List<Block> = listOf(
+        Block.Title(R.string.help_row_dont_setup),
+        Block.Paragraph(R.string.help_a1_intro),
+        Block.CheckList(
+            titleRes = R.string.help_a1_works_title,
+            items = listOf(
+                R.string.help_a1_works_1,
+                R.string.help_a1_works_2,
+                R.string.help_a1_works_3,
+            ),
+        ),
+        Block.CrossList(
+            titleRes = R.string.help_a1_wont_title,
+            items = listOf(
+                R.string.help_a1_wont_1,
+                R.string.help_a1_wont_2,
+                R.string.help_a1_wont_3,
+                R.string.help_a1_wont_4,
+                R.string.help_a1_wont_5,
+            ),
+        ),
+        Block.Paragraph(R.string.help_a1_footer),
+    )
+
+    // A2 — How do streaks work?
+    private fun streaksBlocks(): List<Block> = listOf(
+        Block.Title(R.string.help_row_streaks_work),
+        Block.Paragraph(R.string.help_a2_intro),
+        Block.Steps(
+            titleRes = R.string.help_a2_rules_title,
+            startAt = 1,
+            items = listOf(
+                Block.Step(R.string.help_a2_rule_1),
+                Block.Step(R.string.help_a2_rule_2),
+                Block.Step(R.string.help_a2_rule_3),
+                Block.Step(R.string.help_a2_rule_4),
+            ),
+        ),
+        Block.Card(
+            titleRes = R.string.help_a2_miss_title,
+            bullets = listOf(
+                R.string.help_a2_miss_1,
+                R.string.help_a2_miss_2,
+                R.string.help_a2_miss_3,
+            ),
+        ),
+        Block.Paragraph(R.string.help_a2_footer),
+    )
+
+    // A3 — How is my sleep score calculated? Everything after the intro sits
+    // in ONE white card (the leader's clarification), rendered as one Group.
+    private fun scoreBlocks(): List<Block> = listOf(
+        Block.Title(R.string.help_row_score_calc),
+        Block.Paragraph(R.string.help_a3_intro),
+        Block.Group(
+            children = listOf(
+                Block.Heading(R.string.help_a3_weights_title),
+                Block.Table(
+                    header = listOf(R.string.help_a3_header_area, R.string.help_a3_header_weight),
+                    rows = listOf(
+                        listOf(R.string.help_a3_row_duration, R.string.help_a3_val_50),
+                        listOf(R.string.help_a3_row_hr, R.string.help_a3_val_30),
+                        listOf(R.string.help_a3_row_restless, R.string.help_a3_val_20),
+                    ),
+                    centered = true,
+                ),
+                Block.Heading(R.string.help_a3_missing_title),
+                Block.Table(
+                    header = listOf(R.string.help_a3_header_missing, R.string.help_a3_header_score),
+                    rows = listOf(
+                        // TODO(❓): first row of this table was flagged with the
+                        // leader — copied as written ("50 / 30 / 20").
+                        listOf(R.string.help_a3_row_duration, R.string.help_a3_score_duration),
+                        listOf(R.string.help_a3_row_hr, R.string.help_a3_score_hr),
+                        listOf(R.string.help_a3_row_restless, R.string.help_a3_score_hr),
+                        listOf(R.string.help_a3_miss_both, R.string.help_a3_score_both),
+                    ),
+                    centered = false,
+                ),
+                Block.Paragraph(R.string.help_a3_tail),
+            ),
+        ),
+    )
+
+    // A4 — How do Dream Tokens and Shleepy's level work?
+    private fun tokensLevelBlocks(): List<Block> = listOf(
+        Block.Title(R.string.help_row_tokens_level),
+        Block.Paragraph(R.string.help_a4_intro),
+        Block.IconPair(
+            left = Block.IconColumn(R.drawable.ic_help_moon_star, R.string.help_a4_left_icon, R.drawable.bg_summary_icon_yellow),
+            right = Block.IconColumn(R.drawable.ic_trending_up, R.string.help_a4_right_icon, R.drawable.bg_summary_icon_purple),
+        ),
+        Block.Card(titleRes = R.string.help_a4_earn_title, bodyRes = R.string.help_a4_earn_body),
+        Block.Card(titleRes = R.string.help_a4_buy_title, bodyRes = R.string.help_a4_buy_body),
+        Block.Group(
+            titleRes = R.string.help_a4_level_title,
+            children = listOf(
+                Block.Paragraph(R.string.help_a4_level_body),
+                Block.Table(
+                    header = listOf(R.string.help_a4_header_stage, R.string.help_a4_header_xp),
+                    rows = listOf(
+                        listOf(R.string.help_a4_stage_depleted, R.string.help_a4_xp_depleted),
+                        listOf(R.string.help_a4_stage_awakening, R.string.help_a4_xp_awakening),
+                        listOf(R.string.help_a4_stage_charged, R.string.help_a4_xp_charged),
+                        listOf(R.string.help_a4_stage_overdrive, R.string.help_a4_xp_overdrive),
+                        listOf(R.string.help_a4_stage_zen, R.string.help_a4_xp_zen),
+                    ),
+                    centered = true,
+                ),
+                Block.Paragraph(R.string.help_a4_level_tail),
+            ),
+        ),
+        Block.Paragraph(R.string.help_a4_footer),
+    )
+
+    // A5 — Changing your routine
+    private fun changeRoutineBlocks(): List<Block> = listOf(
+        Block.Title(R.string.help_row_change_routine),
+        Block.Paragraph(R.string.help_a5_intro),
+        Block.Card(
+            titleRes = R.string.help_a5_edit_title,
+            bodyRes = R.string.help_a5_edit_body,
+            bullets = listOf(
+                R.string.help_a5_edit_b1,
+                R.string.help_a5_edit_b2,
+                R.string.help_a5_edit_b3,
+            ),
+        ),
+        Block.Card(titleRes = R.string.help_a5_quick_title, bodyRes = R.string.help_a5_quick_body),
+        Block.Card(titleRes = R.string.help_a5_rewards_title, bodyRes = R.string.help_a5_rewards_body),
+    )
 }

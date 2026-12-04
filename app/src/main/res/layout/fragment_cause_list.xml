@@ -11,7 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
-    <TextView
+    <TextView android:fontFamily="@font/poppinsregular"
         android:id="@+id/tvBreadcrumb"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -41,9 +41,9 @@
                 android:text="@string/help_s3_title"
                 android:textColor="@color/noctra_purple_dark"
                 android:textSize="18sp"
-                android:textStyle="bold" />
+                android:fontFamily="@font/poppinsbold" />
 
-            <TextView
+            <TextView android:fontFamily="@font/poppinsregular"
                 android:id="@+id/tvIntro"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -58,7 +58,7 @@
                 android:layout_marginTop="16dp"
                 android:textColor="@color/black"
                 android:textSize="14sp"
-                android:textStyle="bold" />
+                android:fontFamily="@font/poppinsbold" />
 
             <LinearLayout
                 android:id="@+id/helpCauses"
