@@ -25,6 +25,7 @@
             android:textColor="@color/noctra_purple_dark"
             android:textSize="14sp"
             android:fontFamily="@font/poppinsbold"
+            android:textStyle="bold"
             android:visibility="gone" />
 
         <LinearLayout

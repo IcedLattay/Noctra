@@ -17,7 +17,8 @@
         android:gravity="center"
         android:textColor="#522ABE"
         android:textSize="11sp"
-        android:fontFamily="@font/poppinsbold" />
+        android:fontFamily="@font/poppinsbold"
+        android:textStyle="bold"/>
 
     <LinearLayout
         android:layout_width="0dp"
