@@ -1096,6 +1096,13 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
 
     override fun onTriggerMorningNotification() {
         lifecycleScope.launch {
+            // Persist NoData + today (simulates what MorningSyncWorker does after sync)
+            val today = java.time.LocalDate.now().toString()
+            com.noctra.app.utils.NotificationPreferences.setLastMorningSyncResult(
+                this@MainActivity,
+                "NoData",
+                today
+            )
             com.noctra.app.workers.MorningNotificationScheduler.triggerIfNoData(
                 this@MainActivity,
                 com.noctra.app.data.repository.SleepSyncManager.SyncResult.NoData
@@ -1103,7 +1110,7 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
         }
         Toast.makeText(
             this@MainActivity,
-            "Morning notification trigger ran (check shade if data missing)",
+            "Morning notification trigger ran (persisted NoData + today, check shade if data missing)",
             Toast.LENGTH_SHORT
         ).show()
     }

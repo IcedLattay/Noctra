@@ -1,6 +1,7 @@
 package com.noctra.app.workers
 
 import android.content.Context
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.noctra.app.data.repository.AppLogRepository
@@ -35,7 +36,12 @@ class MorningSyncWorker(
     private val sleepSyncManager = SleepSyncManager()
 
     override suspend fun doWork(): Result {
-        val userId = UserSession.getUserId(applicationContext) ?: return Result.success()
+        Log.d("MorningNotif", "MorningSyncWorker.doWork started")
+        val userId = UserSession.getUserId(applicationContext) ?: run {
+            Log.d("MorningNotif", "MorningSyncWorker: no userId, exiting early")
+            return Result.success()
+        }
+        Log.d("MorningNotif", "MorningSyncWorker: userId=$userId")
 
         // Admin feed: the 9:00 AM scheduled check. Its side effects (the
         // sleep row below) nest under this id.
@@ -44,16 +50,19 @@ class MorningSyncWorker(
         // Last night's sleep belongs to yesterday's session date
         val sessionDate = LocalDate.now().minusDays(1)
 
+        Log.d("MorningNotif", "MorningSyncWorker: calling syncSessionDate for $sessionDate")
         return when (val result = sleepSyncManager.syncSessionDate(
             userId = userId,
             sessionDate = sessionDate,
             logParentId = checkLogId
         )) {
             is SleepSyncManager.SyncResult.Synced -> {
+                Log.d("MorningNotif", "MorningSyncWorker: result=Synced, persisting")
                 persistSyncResult(userId, result, sessionDate)
                 Result.success()
             }
             is SleepSyncManager.SyncResult.NoData -> {
+                Log.d("MorningNotif", "MorningSyncWorker: result=NoData, persisting + posting notification")
                 persistSyncResult(userId, result, sessionDate)
                 // Authoritative notification path: runs after sync completes,
                 // so ordering is guaranteed (no race with the alarm receiver).
@@ -61,17 +70,23 @@ class MorningSyncWorker(
                     applicationContext,
                     result
                 )
+                Log.d("MorningNotif", "MorningSyncWorker: notification posted via worker")
                 Result.success()
             }
             is SleepSyncManager.SyncResult.PermissionDenied -> {
+                Log.d("MorningNotif", "MorningSyncWorker: result=PermissionDenied, persisting (no notification)")
                 persistSyncResult(userId, result, sessionDate)
                 Result.success()
             }
             is SleepSyncManager.SyncResult.HealthConnectUnavailable -> {
+                Log.d("MorningNotif", "MorningSyncWorker: result=HealthConnectUnavailable, persisting (no notification)")
                 persistSyncResult(userId, result, sessionDate)
                 Result.success()
             }
-            is SleepSyncManager.SyncResult.Failed -> Result.retry()
+            is SleepSyncManager.SyncResult.Failed -> {
+                Log.d("MorningNotif", "MorningSyncWorker: result=Failed, retrying")
+                Result.retry()
+            }
         }
     }
 
@@ -92,6 +107,7 @@ class MorningSyncWorker(
             is SleepSyncManager.SyncResult.Failed -> "Failed"
         }
         val today = LocalDateTime.now().toLocalDate().toString()
+        Log.d("MorningNotif", "MorningSyncWorker: persisting result=$resultLabel date=$today")
         NotificationPreferences.setLastMorningSyncResult(
             applicationContext,
             resultLabel,
