@@ -44,6 +44,7 @@ interface DebugPanelListener {
     fun onClearDemoData()
     fun onToggleForceSyncFailure(enabled: Boolean)
     fun onToggleForceHealthConnectUnavailable(enabled: Boolean)
+    fun onToggleForceSynced(enabled: Boolean)
 }
 
 class DebugPanelFragment : Fragment() {
@@ -109,6 +110,13 @@ class DebugPanelFragment : Fragment() {
             isChecked = com.noctra.app.utils.DebugSyncFault.forceHealthConnectUnavailable
             setOnCheckedChangeListener { _, enabled ->
                 listener?.onToggleForceHealthConnectUnavailable(enabled)
+            }
+        }
+
+        view.findViewById<SwitchMaterial>(R.id.switch_force_synced).apply {
+            isChecked = com.noctra.app.utils.DebugSyncFault.forceSynced
+            setOnCheckedChangeListener { _, enabled ->
+                listener?.onToggleForceSynced(enabled)
             }
         }
 
