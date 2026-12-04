@@ -51,12 +51,19 @@ object DebugSyncFault {
      * Builds a synthetic SleepRecord for the force-synced debug path.
      * Composite score 82 ("Good"), 8 hours duration, 65 bpm HR — realistic
      * enough to exercise the Synced UI on both Progress and the recap.
+     *
+     * If [existingId] is provided (a row already exists for this user+date),
+     * it is reused so the upsert doesn't violate the unique constraint.
      */
-    fun syncedRecord(userId: String, sessionDate: LocalDate): SleepRecord {
+    fun syncedRecord(
+        userId: String,
+        sessionDate: LocalDate,
+        existingId: String? = null
+    ): SleepRecord {
         val wake = Instant.now()
         val onset = wake.minusSeconds(8L * 60 * 60)
         return SleepRecord(
-            id = UUID.randomUUID().toString(),
+            id = existingId ?: UUID.randomUUID().toString(),
             userId = userId,
             sessionDate = sessionDate.toString(),
             sleepOnsetTime = onset.toString(),
