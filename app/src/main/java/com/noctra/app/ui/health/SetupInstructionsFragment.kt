@@ -6,12 +6,16 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.StringRes
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.navGraphViewModels
+import com.google.android.material.snackbar.Snackbar
 import com.noctra.app.R
 import com.noctra.app.databinding.FragmentSetupInstructionsBinding
+import com.noctra.app.ui.routine.onboarding.OnboardingStepSave
 import com.noctra.app.ui.routine.onboarding.OnboardingViewModel
 import com.noctra.app.utils.UserSession
+import kotlinx.coroutines.launch
 
 class SetupInstructionsFragment : Fragment() {
 
@@ -43,14 +47,18 @@ class SetupInstructionsFragment : Fragment() {
             bodyView.setText(step.bodyRes)
         }
 
-        // Step 2's help-center link and the footer's Help Center link are both
-        // TODO: the help center is not built yet. Taps must do nothing visible,
-        // must not crash, and must not navigate.
+        // FR-5.2: both links open the Help Center home. helpCenterFragment is a
+        // child of main_graph inside the single root nav_graph, so this resolves
+        // from both presentations (onboarding and settingsMode) with no
+        // MainActivity change. Back pops to this screen; the onboarding step is
+        // untouched.
         binding.tvStep2HelpLink.setOnClickListener {
-            // TODO(FR-5.2): open the help center article for watch pairing.
+            // TODO(❓): retarget to the Gadgetbridge "How do I start sleep data
+            // capturing?" article once that help-center article exists.
+            findNavController().navigate(R.id.helpCenterFragment)
         }
         binding.tvHelpCenter.setOnClickListener {
-            // TODO(FR-5.2): open the help center.
+            findNavController().navigate(R.id.helpCenterFragment)
         }
 
         binding.btnContinue.setOnClickListener {
@@ -59,15 +67,30 @@ class SetupInstructionsFragment : Fragment() {
             if (arguments?.getBoolean("settingsMode", false) == true) {
                 findNavController().popBackStack()
             } else {
-                saveStep(5)
-                findNavController().navigate(R.id.action_setupInstructions_to_onboardingSummary)
+                saveStepAndContinue(5)
             }
         }
     }
 
-    private fun saveStep(step: Int) {
-        UserSession.getUserId(requireContext())?.let { userId ->
-            onboardingViewModel.updateStep(userId, step)
+    // Wait for the save; on failure stay on this step so Continue retries
+    private fun saveStepAndContinue(step: Int) {
+        val userId = UserSession.getUserId(requireContext())
+        if (userId == null) {
+            findNavController().navigate(R.id.action_setupInstructions_to_onboardingSummary)
+            return
+        }
+        val continueText = binding.btnContinue.text
+        binding.btnContinue.isEnabled = false
+        binding.btnContinue.text = "Saving..."
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (onboardingViewModel.saveStep(userId, step, withDraft = false)) {
+                findNavController().navigate(R.id.action_setupInstructions_to_onboardingSummary)
+            } else {
+                val b = _binding ?: return@launch
+                b.btnContinue.isEnabled = true
+                b.btnContinue.text = continueText
+                Snackbar.make(b.root, OnboardingStepSave.CONNECTION_ERROR, Snackbar.LENGTH_LONG).show()
+            }
         }
     }
 

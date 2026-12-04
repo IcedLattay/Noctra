@@ -42,6 +42,7 @@ class ActivityLibraryFragment : Fragment() {
     private val repository = RoutineRepository()
     private lateinit var adapter: ActivityGridAdapter
     private lateinit var gridLayoutManager: GridLayoutManager
+    private var stepSaving = false // true while Continue waits for the step save
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -151,15 +152,36 @@ class ActivityLibraryFragment : Fragment() {
         binding.btnContinue.setOnClickListener {
             viewModel.confirmSelectionAndProceed()
 
-            if (!viewModel.isEditMode) {
-                val userId = UserSession.getUserId(requireContext())
-                if (userId != null) {
-                    viewModel.updateStep(userId, 2)
-                    viewModel.saveDraft(userId)
-                }
+            val userId = if (viewModel.isEditMode) null else UserSession.getUserId(requireContext())
+            if (userId == null) {
+                // Edit mode (or no session): nothing to save here, same as before
+                findNavController().navigate(R.id.action_activityLibrary_to_routineSequencing)
+                return@setOnClickListener
             }
 
-            findNavController().navigate(R.id.action_activityLibrary_to_routineSequencing)
+            // Wait for the save; on failure stay on this step so Continue retries
+            if (stepSaving) return@setOnClickListener // the selection observer may re-enable the button
+            stepSaving = true
+            binding.btnContinue.isEnabled = false
+            binding.btnContinue.text = "Saving..."
+            viewLifecycleOwner.lifecycleScope.launch {
+                val saved = viewModel.saveStep(userId, 2, withDraft = true)
+                stepSaving = false
+                if (saved) {
+                    findNavController().navigate(R.id.action_activityLibrary_to_routineSequencing)
+                } else {
+                    val b = _binding ?: return@launch
+                    val ready = ActivitySelectionRules.isValid(viewModel.selectedActivities.value.size)
+                    b.btnContinue.isEnabled = ready
+                    b.btnContinue.alpha = if (ready) 1f else 0.5f
+                    b.btnContinue.text = "Continue"
+                    com.google.android.material.snackbar.Snackbar.make(
+                        b.root,
+                        OnboardingStepSave.CONNECTION_ERROR,
+                        com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+                    ).show()
+                }
+            }
         }
 
         binding.btnBack.setOnClickListener {

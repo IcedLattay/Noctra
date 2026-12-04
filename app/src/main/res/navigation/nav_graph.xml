@@ -203,6 +203,9 @@
             <action
                 android:id="@+id/action_settings_to_healthEducation"
                 app:destination="@id/healthSettingsFragment" />
+            <action
+                android:id="@+id/action_settings_to_helpCenter"
+                app:destination="@id/helpCenterFragment" />
         </fragment>
 
         <!-- Pre-flight + Grant live ONLY in onboarding_graph.
@@ -280,6 +283,55 @@
                 app:destination="@id/companionFragment" />
         </fragment>
     </navigation>
+
+    <!-- Help center (§1.4): static local content, no backend, nothing stored. -->
+    <fragment
+        android:id="@+id/helpCenterFragment"
+        android:name="com.noctra.app.ui.help.HelpCenterFragment"
+        android:label="Help Center">
+        <action
+            android:id="@+id/action_helpCenter_to_brandSelection"
+            app:destination="@id/brandSelectionFragment" />
+        <action
+            android:id="@+id/action_helpCenter_to_helpArticle"
+            app:destination="@id/helpArticleFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/brandSelectionFragment"
+        android:name="com.noctra.app.ui.help.BrandSelectionFragment"
+        android:label="Help Center">
+        <action
+            android:id="@+id/action_brandSelection_to_causeList"
+            app:destination="@id/causeListFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/causeListFragment"
+        android:name="com.noctra.app.ui.help.CauseListFragment"
+        android:label="Help Center">
+        <argument
+            android:name="appId"
+            app:argType="string"
+            android:defaultValue="" />
+        <action
+            android:id="@+id/action_causeList_to_helpArticle"
+            app:destination="@id/helpArticleFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/helpArticleFragment"
+        android:name="com.noctra.app.ui.help.HelpArticleFragment"
+        android:label="Help Center">
+        <argument
+            android:name="articleId"
+            app:argType="string"
+            android:defaultValue="" />
+        <argument
+            android:name="appId"
+            app:argType="string"
+            android:defaultValue="" />
+    </fragment>
 
     <include app:graph="@navigation/debug_graph" />
 

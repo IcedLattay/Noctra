@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- All help-center copy lives here (never in strings.xml). Inline markers:
+         ==text== yellow highlight chip · **text** bold · [label ↗] external link (styled, no URL yet). -->
+
+    <!-- Settings entry row -->
+    <string name="help_settings_row_title">Help center</string>
+
+    <!-- Shared chrome -->
+    <string name="help_topbar_title">Help Center</string>
+
+    <!-- S1 — Help Center home -->
+    <string name="help_home_heading">Explore the help center</string>
+    <string name="help_home_topics">7 topics</string>
+
+    <string name="help_cat_sleep_data">Sleep Data Capturing</string>
+    <string name="help_cat_streaks">Streaks &amp; Rewards</string>
+    <string name="help_cat_routine">Your Routine</string>
+    <string name="help_cat_notifications">Notifications</string>
+    <string name="help_cat_insights">Sleep Insights</string>
+    <string name="help_cat_companion">Your Shleepy Companion</string>
+    <string name="help_cat_account">Account</string>
+
+    <string name="help_row_no_sleep_data">No sleep data getting captured</string>
+    <string name="help_row_start_capturing">How do I start sleep data capturing?</string>
+    <string name="help_row_dont_setup">What if I don\'t set up sleep data capturing?</string>
+    <string name="help_row_miss_night">What happens when I miss a night?</string>
+    <string name="help_row_dream_tokens">What are Dream Tokens?</string>
+    <string name="help_row_what_buy">What can I buy?</string>
+    <string name="help_row_set_routine">How do I set up a routine?</string>
+    <string name="help_row_edit_routine">How do I edit it?</string>
+    <string name="help_row_quick_routine">What is Quick Routine?</string>
+    <string name="help_row_wind_down">Why didn\'t my wind-down reminder fire?</string>
+    <string name="help_row_morning_nudge">Why the morning nudge?</string>
+    <string name="help_row_change_times">How do I change reminder times?</string>
+    <string name="help_row_score_calc">How is my sleep score calculated?</string>
+    <string name="help_row_no_data_mean">What does "no data" mean?</string>
+    <string name="help_row_levelling">Shleepy levelling</string>
+    <string name="help_row_sign_out">How do I sign out?</string>
+    <string name="help_row_data_stored">Where is my data stored?</string>
+
+    <!-- S1 home rows added with the leader\'s updated mockups -->
+    <string name="help_row_streaks_work">How do streaks work?</string>
+    <string name="help_row_tokens_level">How do Dream Tokens and Shleepy\'s level work?</string>
+    <string name="help_row_change_routine">Changing your routine</string>
+
+    <!-- S2 — Brand selection -->
+    <string name="help_s2_heading">What brand is your watch?</string>
+    <string name="help_s2_sub">Select your brand for setup steps.</string>
+    <string name="help_brand_garmin">Garmin</string>
+    <string name="help_brand_amazfit">Amazfit</string>
+    <string name="help_brand_samsung_galaxy">Samsung Galaxy</string>
+    <string name="help_brand_fitbit_pixel">Fitbit / Pixel</string>
+    <string name="help_brand_huawei">Huawei</string>
+    <string name="help_brand_xiaomi">Xiaomi / Redmi</string>
+
+    <!-- App names ({app}) -->
+    <string name="help_app_gadgetbridge">Gadgetbridge</string>
+    <string name="help_app_samsung">Samsung Health</string>
+    <string name="help_app_google">Google Health</string>
+
+    <!-- Breadcrumb -->
+    <string name="help_breadcrumb_base">Sleep Data Capturing › No sleep data getting captured</string>
+
+    <!-- S3 — Cause list -->
+    <string name="help_s3_title">No sleep data getting captured</string>
+    <string name="help_s3_intro">This article is to help users using %1$s with troubleshooting why no sleep data is getting captured.</string>
+    <string name="help_s3_lead">These are the possible causes for why Noctra isn\'t capturing any sleep data:</string>
+    <string name="help_cause_permissions">Noctra doesn\'t have permissions to read</string>
+    <string name="help_cause_connection">%1$s isn\'t connected to Health Connect</string>
+    <string name="help_cause_sync">A sync hasn\'t been done inside %1$s yet</string>
+
+    <!-- Card titles -->
+    <string name="help_card_through_noctra">Through Noctra\'s settings</string>
+    <string name="help_card_through_app">Through %1$s\'s settings</string>
+    <string name="help_card_through_device">Through your device\'s settings</string>
+    <string name="help_card_after">After checking permissions</string>
+
+    <!-- Notes -->
+    <string name="help_note_shared">Devices with ==android versions below 14== do not have a built-in Health Connect feature to their device, in this case, you can install it from Google\'s Play Store.</string>
+    <string name="help_note_sync">**Note:** A **paired watch** is different from a **connected one**. Make sure your watch is **connected via bluetooth**.</string>
+
+    <!-- S4 — Noctra doesn\'t have permissions to read (one shared article) -->
+    <string name="help_s4_title">Noctra doesn\'t have permissions to read</string>
+    <string name="help_s4_intro">Noctra might not have the permissions to read your health data from Health Connect. Here are the steps to check and enable them:</string>
+    <string name="help_s4_para">There are two ways to check Noctra\'s permissions to Health Connect: ==through Noctra\'s settings== or ==through your device\'s settings==.</string>
+    <string name="help_s4_noctra_1">Navigate to the app\'s settings, under ==Sleep Monitoring==, press ==Health Connect==.</string>
+    <string name="help_s4_noctra_2">Under ==Data Permissions==, you can see which data Noctra already has permissions on.</string>
+    <string name="help_s4_noctra_3">If any of them isn\'t granted yet, just open your device\'s ==Health Connect== through the ==Open Health Connect Settings== button at the bottom of the screen.</string>
+    <string name="help_s4_noctra_4">Inside Health Connect, look for ==Noctra==.</string>
+    <string name="help_s4_noctra_5">Check if the permissions to read ==Sleep== and ==Vitals (Heart Rate) Data== are enabled.</string>
+    <string name="help_s4_device_1">Navigate to your device\'s settings and search for ==Health Connect==.</string>
+    <string name="help_s4_device_2">Inside Health Connect, look for ==Noctra==.</string>
+    <string name="help_s4_device_3">Check if the permissions to read ==Sleep== and ==Vitals (Heart Rate) Data== are enabled.</string>
+    <string name="help_s4_after_1">If Noctra\'s read permissions for Sleep and Vitals (Heart Rate) Data on Health Connect are off, enable it.</string>
+    <string name="help_s4_after_2">Wait for the next day to check inside Noctra if your sleep data is now getting captured. If you still don\'t see your sleep data, check the other possible causes.</string>
+
+    <!-- S5 — {app} isn\'t connected to Health Connect -->
+    <string name="help_s5_title">%1$s isn\'t connected to Health Connect</string>
+    <string name="help_s5_intro">%1$s might not have the permissions to write data on Health Connect. Here are the steps to check and enable them:</string>
+    <string name="help_s5_para">There are two ways to check %1$s\'s permission to Health Connect: ==through %1$s\'s settings== or ==through your device\'s settings==.</string>
+
+    <string name="help_s5_gb_1">Navigate to Gadgetbridge\'s settings located on the sidebar menu.</string>
+    <string name="help_s5_gb_2">Look for and press ==External Integrations==, then press ==Health Connect==.</string>
+    <string name="help_s5_gb_3">If ==Enable Health Connect Export== setting is disabled, enable it.</string>
+    <string name="help_s5_gb_4">If ==Sync after device sync== setting is disabled, enable it. If this setting is disabled, Gadgetbridge will not sync the data to Health Connect when performing a sync with your watch.</string>
+    <string name="help_s5_gb_5">To see which data Gadgetbridge is allowed to write on Health Connect, press ==Health Connect Settings== to open your device\'s Health Connect.</string>
+    <string name="help_s5_gb_7">Check if the permissions to write ==Sleep== and ==Vitals (Heart Rate) Data== are enabled.</string>
+
+    <string name="help_s5_ss_1">Navigate to %1$s\'s settings located on the top right corner of the screen.</string>
+    <string name="help_s5_ss_2">Look for and press ==Health Connect==.</string>
+    <string name="help_s5_ss_3">If none of the permissions have been enabled yet, it will open a popup dialog to enable permissions on Health Connect. You can select ==Allow all== or just %1$s\'s permissions to write ==Sleep== and ==Vitals (Heart Rate)== data on Health Connect.</string>
+    <string name="help_s5_ss_4">If some of the permissions are already enabled, it will take you to your device\'s Health Connect settings. Look for ==%1$s==, and check if permissions to write ==Sleep== and ==Vitals (Heart Rate)== data are enabled.</string>
+
+    <string name="help_s5_gg_1">Navigate to %1$s\'s Connections settings located on the top left corner of the screen.</string>
+    <string name="help_s5_gg_2">Open ==Partner apps==.</string>
+    <string name="help_s5_gg_3">If you haven\'t connected %1$s with Health Connect yet, select ==Sync your favourite health apps==.</string>
+    <string name="help_s5_gg_3a">Select Fitness and wellness data. It will open a popup dialog where you can set %1$s\'s permissions on Health Connect.</string>
+    <string name="help_s5_gg_3b">You can directly enable ==Allow all==, or the **write permissions** for ==Sleep== and ==Vitals (Heart Rate)== data.</string>
+    <string name="help_s5_gg_4">If you\'ve already connected %1$s with Health Connect, select ==Manage Health Connect==.</string>
+    <string name="help_s5_gg_4a">You can check %1$s\'s permissions by pressing ==Manage data and access== to open your device\'s Health Connect settings.</string>
+
+    <string name="help_step_lookup_app">Inside Health Connect, look for ==%1$s==.</string>
+    <string name="help_step_write_check_bold">Check if the **permissions to write** ==Sleep== and ==Vitals (Heart Rate) Data== are enabled.</string>
+    <string name="help_step_open_fitness">Open ==Fitness and wellness==.</string>
+
+    <string name="help_s5_after_1">If %1$s\'s write permissions for ==Sleep== and ==Vitals (Heart Rate) Data== on Health Connect are off, enable it.</string>
+    <string name="help_s5_after_2">Check if Health Connect now receives Sleep and Heart Rate Data from a sync</string>
+    <string name="help_s5_after_2a">Have your watch record sleep and heart rate data for one night.</string>
+    <string name="help_s5_after_2b">Sync your watch\'s data with %1$s.</string>
+    <string name="help_s5_after_2c">After a successful sync and the data is already in %1$s, go to your device\'s Health Connect settings, and open ==Data and Access==.</string>
+    <string name="help_s5_after_2d">Check the entries inside Sleep and Heart Rate. If there\'s an entry for both data from %1$s on the night that you used your watch, you\'ve successfully fixed the cause of the issue.</string>
+
+    <!-- S6 — A sync hasn\'t been done inside {app} yet -->
+    <string name="help_s6_title">A sync hasn\'t been done inside %1$s yet</string>
+    <string name="help_s6_intro">%1$s might not have the data yet because a sync hasn\'t been performed inside it. The fix is just very simple:</string>
+    <string name="help_s6_open_1">Open ==%1$s== and check if your watch is currently connected.</string>
+    <string name="help_s6_ss_1">Check if your watch is currently connected on the ==Galaxy Wearable== app.</string>
+    <string name="help_s6_gb_2">Perform a sync by pressing the ==⟳ icon== on the watch\'s actions panel or swiping down.</string>
+    <string name="help_s6_swipe_2">Perform a sync by swiping down.</string>
+    <string name="help_s6_open_3">Open %1$s.</string>
+    <string name="help_s6_check_4">Check if the data is now on %1$s.</string>
+
+    <!-- A1 — What if I don\'t set up sleep data capturing? -->
+    <string name="help_a1_intro">You can skip setup entirely, Noctra still works. Here\'s what changes.</string>
+    <string name="help_a1_works_title">What still works:</string>
+    <string name="help_a1_works_1">Your routine and Quick Routine</string>
+    <string name="help_a1_works_2">Dream Tokens and your streak</string>
+    <string name="help_a1_works_3">Wind-down reminders and the morning nudge</string>
+    <string name="help_a1_wont_title">What won\'t appear:</string>
+    <string name="help_a1_wont_1">Sleep score</string>
+    <string name="help_a1_wont_2">Last Night panel</string>
+    <string name="help_a1_wont_3">Weekly and monthly trends</string>
+    <string name="help_a1_wont_4">Today\'s Insight</string>
+    <string name="help_a1_wont_5">XP - Shleepy\'s level comes from sleep, so it stays put</string>
+    <string name="help_a1_footer">You can set it up any time, no deadline, no penalty for starting late. **Settings → Help → Sleep Data Capturing**.</string>
+
+    <!-- A2 — How do streaks work? -->
+    <string name="help_a2_intro">A streak counts the nights in a row you\'ve finished your routine. It\'s what your **Dream Token multiplier** grows against.</string>
+    <string name="help_a2_rules_title">Rules:</string>
+    <string name="help_a2_rule_1">Finish before the window closes and the night counts.</string>
+    <string name="help_a2_rule_2">Longer streak means a bigger multiplier on every routine.</string>
+    <string name="help_a2_rule_3">Two misses in a row ends your streak.</string>
+    <string name="help_a2_rule_4">A grace night covers you once, so you don\'t lose your streak.</string>
+    <string name="help_a2_miss_title">If you miss a night</string>
+    <string name="help_a2_miss_1">Your **first miss** pauses your streak, it doesn\'t reset. The next completed night picks it back up.</string>
+    <string name="help_a2_miss_2">A **second miss** in a row resets it to zero, and your next routine starts a new one.</string>
+    <string name="help_a2_miss_3">A single miss is recoverable, but two in a row isn\'t.</string>
+    <string name="help_a2_footer">Your streak shows on the home screen and whenever you finish a routine. You don\'t have to check it, it just runs.</string>
+
+    <!-- A3 — How is my sleep score calculated? -->
+    <string name="help_a3_intro">Your score is a **weighted average** of three things. When one is missing, the rest absorb its share, so a score is always produced.</string>
+    <string name="help_a3_weights_title">The weights</string>
+    <string name="help_a3_header_area">Area</string>
+    <string name="help_a3_header_weight">Weight</string>
+    <string name="help_a3_row_duration">Sleep duration</string>
+    <string name="help_a3_row_hr">Heart rate</string>
+    <string name="help_a3_row_restless">Restlessness</string>
+    <string name="help_a3_val_50">50%</string>
+    <string name="help_a3_val_30">30%</string>
+    <string name="help_a3_val_20">20%</string>
+    <string name="help_a3_missing_title">When something\'s missing</string>
+    <string name="help_a3_header_missing">Missing</string>
+    <string name="help_a3_header_score">Score</string>
+    <string name="help_a3_miss_both">Both</string>
+    <string name="help_a3_score_duration">50 / 30 / 20</string>
+    <string name="help_a3_score_hr">70 (duration) / 30</string>
+    <string name="help_a3_score_both">100% duration</string>
+    <string name="help_a3_tail">That\'s why some nights are scored from less data. What changes isn\'t whether you get a score, but how much of it came from a real measurement.</string>
+
+    <!-- A4 — How do Dream Tokens and Shleepy\'s level work? -->
+    <string name="help_a4_intro">You can see two metrics on the Companion screen: **Dream tokens** and **Shleepy\'s level**.</string>
+    <string name="help_a4_left_icon">**Dream Tokens** are money earned from routines and spent in the Sleep Shop.</string>
+    <string name="help_a4_right_icon">**Shleepy\'s level** is progress that rises from your sleep, can\'t be spent.</string>
+    <string name="help_a4_earn_title">Earning tokens</string>
+    <string name="help_a4_earn_body">Every routine pays **100 Dream Tokens × your streak multiplier**. **Quick Routine** pays the full amount since a short night still counts. Tokens don\'t expire.</string>
+    <string name="help_a4_buy_title">What you can buy</string>
+    <string name="help_a4_buy_body">Spend them in the **Sleep Shop** on outfits you can put on your Shleepy companion.</string>
+    <string name="help_a4_level_title">How Shleepy\'s levelling works</string>
+    <string name="help_a4_level_body">XP comes from **sleep**, not routines. Your shleepy has **five stages**:</string>
+    <string name="help_a4_header_stage">Stage</string>
+    <string name="help_a4_header_xp">XP required</string>
+    <string name="help_a4_stage_depleted">Depleted</string>
+    <string name="help_a4_stage_awakening">Awakening</string>
+    <string name="help_a4_stage_charged">Charged</string>
+    <string name="help_a4_stage_overdrive">Overdrive</string>
+    <string name="help_a4_stage_zen">Zen Master</string>
+    <string name="help_a4_xp_depleted">under 1,500</string>
+    <string name="help_a4_xp_awakening">1,500 – 4,999</string>
+    <string name="help_a4_xp_charged">5,000 – 14,999</string>
+    <string name="help_a4_xp_overdrive">15,000 – 49,999</string>
+    <string name="help_a4_xp_zen">50,000+</string>
+    <string name="help_a4_level_tail">XP only goes up, and missed night never takes it away.</string>
+    <string name="help_a4_footer">Routines pay tokens. Sleep pays XP. One buys things, the other moves Shleepy forward.</string>
+
+    <!-- A5 — Changing your routine -->
+    <string name="help_a5_intro">There are two ways for your routine to change: **edit it for good**, or **run a short version tonight**.</string>
+    <string name="help_a5_edit_title">Changing it</string>
+    <string name="help_a5_edit_body">Open the routine from the home screen and tap Edit.</string>
+    <string name="help_a5_edit_b1">**Swap activities**: Add, remove, reorder.</string>
+    <string name="help_a5_edit_b2">**Change durations**: Pick from the suggested options. The total time, your window and your wind-down reminder all move to match.</string>
+    <string name="help_a5_edit_b3">**Hit the maximum**: Each activity has a cap. The control locks rather than letting you set a time the window can\'t hold.</string>
+    <string name="help_a5_quick_title">Quick Routine</string>
+    <string name="help_a5_quick_body">When it\'s time for your pre-sleep routine, tapping the **Quick Routine** button will start the quick mode of your routine. Every saved activity runs at its shortest preset, in your saved order.</string>
+    <string name="help_a5_rewards_title">Rewards</string>
+    <string name="help_a5_rewards_body">Completing a routine rewards you with **100 Dream Tokens multiplied** by your streak multiplier. This also applies for routines that are done through the quick routine mode.</string>
+</resources>
