@@ -301,9 +301,16 @@
         android:id="@+id/brandSelectionFragment"
         android:name="com.noctra.app.ui.help.BrandSelectionFragment"
         android:label="Help Center">
+        <argument
+            android:name="flow"
+            app:argType="string"
+            android:defaultValue="cause" />
         <action
             android:id="@+id/action_brandSelection_to_causeList"
             app:destination="@id/causeListFragment" />
+        <action
+            android:id="@+id/action_brandSelection_to_helpArticle"
+            app:destination="@id/helpArticleFragment" />
     </fragment>
 
     <fragment

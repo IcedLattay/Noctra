@@ -205,4 +205,30 @@ class HelpTextParseTest {
             assertEquals("[$name] segment kinds", expected, HelpText.parse(raw).map { it.kind })
         }
     }
+
+    @Test
+    fun `start-flow article strings carry their marker kinds`() {
+        val byName = helpStrings().toMap()
+        val cases = mapOf(
+            // HC note: plain → bold → plain → bold → plain
+            "help_start_note_hc" to listOf(
+                HelpText.Kind.PLAIN, HelpText.Kind.BOLD, HelpText.Kind.PLAIN,
+                HelpText.Kind.BOLD, HelpText.Kind.PLAIN,
+            ),
+            // B3 install step 1: F-Droid link between plain text
+            "help_start_gb_s1_1" to listOf(
+                HelpText.Kind.PLAIN, HelpText.Kind.LINK, HelpText.Kind.PLAIN,
+            ),
+            // B3 token step 2: two chips + two links interleaved with plain
+            "help_start_gb_s2_2" to listOf(
+                HelpText.Kind.PLAIN, HelpText.Kind.CHIP, HelpText.Kind.PLAIN,
+                HelpText.Kind.LINK, HelpText.Kind.PLAIN, HelpText.Kind.CHIP,
+                HelpText.Kind.PLAIN, HelpText.Kind.LINK, HelpText.Kind.PLAIN,
+            ),
+        )
+        for ((name, expected) in cases) {
+            val raw = byName[name] ?: throw AssertionError("missing string $name")
+            assertEquals("[$name] segment kinds", expected, HelpText.parse(raw).map { it.kind })
+        }
+    }
 }

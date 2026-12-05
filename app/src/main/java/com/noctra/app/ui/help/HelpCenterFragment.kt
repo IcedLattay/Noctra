@@ -47,7 +47,10 @@ class HelpCenterFragment : Fragment(R.layout.fragment_help_home) {
 
                 when (val target = row.target) {
                     is HelpRowTarget.BrandSelection -> rowView.setOnClickListener {
-                        findNavController().navigate(R.id.action_helpCenter_to_brandSelection)
+                        findNavController().navigate(
+                            R.id.action_helpCenter_to_brandSelection,
+                            bundleOf("flow" to target.flow),
+                        )
                     }
                     is HelpRowTarget.Article -> rowView.setOnClickListener {
                         findNavController().navigate(
