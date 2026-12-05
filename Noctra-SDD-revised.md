@@ -4233,6 +4233,18 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
     - Type: AndroidViewModel (Kotlin), activity-scoped
 
+    - FR-4.3: the morning recap fires on no-data nights. When no sleep record
+      exists for yesterday's session date, the recap is emitted with a no-data
+      message ("No sleep data found for last night.") rather than being
+      suppressed entirely. If a record for that date arrives later, the recap
+      fires again with the score (DC-13). At most two emissions per session
+      date — once for no-data, once with the score — and the stamp records
+      "what was last shown for this date," not merely that something was
+      shown. A no-data message never re-fires on its own without a state
+      change. The recap message includes the remedy ("Open your companion app
+      to sync.") and states that sleep score and XP aren't available for this
+      night — never fabricating a score or implying a permanent condition.
+
   - CompanionEvolutionUseCase
 
     - Pure stage computation from the XP total. Returns an EvolutionState with the stage name, level, XP within the stage, the next milestone, and the progress fraction, across five stages: Depleted (below 1500), Awakening (1500 to 4999), Charged (5000 to 14999), Overdrive (15000 to 49999), and Zen Master (50000 and above). There is no devolution: stage loss was removed from the app, and a missed night now affects only the streak through the miss penalty (Sections 2.1 and 4.2).
@@ -6117,6 +6129,14 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
     - FR-3.1: the panel also carries the most recent sync outcome together with its remedy, shown with the state and never gated behind a tap. The sync-state block is built once in the Fragment (a burst of emissions can never duplicate views) and mutated in place: a muted, centered "Last synced: Today, h:mm a" stamp for Synced; the bold heading "No sleep data found for last night." with the muted body "Sleep score and XP aren't available yet. Open your companion app to sync." and the "Still nothing? Troubleshooting guide." link for NoData; one muted paragraph with an Open Health Connect Settings pill for Permission Denied; "isn't installed" with an Install Health Connect pill on Android 13+ and "isn't supported" with no button below that (a button that cannot install anything would lie); and "Sync failed." with a Retry pill carrying the refresh glyph for Failed. While a sync runs, the Sync and Retry pills become the disabled lavender "Syncing…" state with a gray spinner glyph. The three data-unavailable outcomes hide score, stats, and illustration and stand the message up in a tall centered block with the button at the card's bottom; Failed keeps the score when the record already exists. The illustration remains only before the first sync resolves, so the card is never an empty area.
 
     - FR-3.2: the dashboard Sync control carries an in-flight guard — two rapid taps produce exactly one sync request, no duplicate upsert. While `refresh()` is in flight, the Sync/Retry pill is disabled "Syncing…"; when it resolves, the pill returns to its outcome-correct label (Sync, Retry, Open Health Connect Settings, Install Health Connect, or no button for an unsupported device).
+
+    - FR-4.4: no-data nights stay honest in analytics. A night with no sleep
+      record is `NO_DATA` — never coerced into a pass or a fail, never given a
+      fabricated or defaulted score. `NO_DATA` nights are excluded from the
+      routine-completion vs non-completion insight comparison, and the
+      seven-night adherence chart renders them as a distinct absence, not as a
+      zero-length bar or a pass. The composite score is never computed for a
+      night with no sleep record.
 
     - Type: Views bound in the screen layout (XML), with the sync-state block built by the Fragment (Kotlin)
 
