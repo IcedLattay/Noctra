@@ -128,3 +128,16 @@ sealed class Block {
         val centered: Boolean = true,
     ) : Block()
 }
+
+/**
+ * Action bound to one `[label ↗]` link of an article. Actions are matched to
+ * the article's links in order of appearance (HelpContent.linkActionsFor);
+ * a link with no configured action stays a styled no-op.
+ */
+sealed class LinkAction {
+    /** Opens the default browser (ACTION_VIEW). */
+    data class OpenUrl(val url: String) : LinkAction()
+
+    /** Smooth-scrolls the article to the view rendered from [targetRes]. */
+    data class ScrollTo(@param:StringRes val targetRes: Int) : LinkAction()
+}
