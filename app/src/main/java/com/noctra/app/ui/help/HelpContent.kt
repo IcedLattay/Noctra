@@ -5,13 +5,17 @@ import com.noctra.app.R
 
 /** Target for a row on the S1 home. Rows without a target are no-ops. */
 sealed class HelpRowTarget {
-    /** The brand-selection flow (S2). */
-    object BrandSelection : HelpRowTarget()
+    /**
+     * The brand-selection flow (S2); [HelpRowTarget.BrandSelection.flow]
+     * picks the cause flow (brand → S3 → S4–S6) or the start flow
+     * (brand → the "start" article for that brand's companion app).
+     */
+    data class BrandSelection(val flow: String) : HelpRowTarget()
 
-    /** One of the built articles (A1–A5) — carries the article id. */
+    /** One of the built articles (A1–A5 + start) — carries the article id. */
     data class Article(val articleId: String) : HelpRowTarget()
 
-    /** Not built (S7–S9, other categories, …) — tapping must do nothing. */
+    /** Not built (other categories) — tapping must do nothing. */
     object NoOp : HelpRowTarget()
 }
 
@@ -40,6 +44,13 @@ object HelpContent {
     const val ARTICLE_SCORE = "score" // A3
     const val ARTICLE_TOKENS_LEVEL = "tokens_level" // A4
     const val ARTICLE_CHANGE_ROUTINE = "change_routine" // A5
+
+    /** "How do I start sleep data capturing?" — one per-app article (B1–B3). */
+    const val ARTICLE_START = "start"
+
+    /** Brand-picker flow values (nav argument "flow"). */
+    const val FLOW_CAUSE = "cause" // brand → cause list → S4–S6
+    const val FLOW_START = "start" // brand → the start article for that app
 
     const val APP_GADGETBRIDGE = "gadgetbridge"
     const val APP_SAMSUNG = "samsung_health"
@@ -78,8 +89,8 @@ object HelpContent {
             R.string.help_cat_sleep_data,
             highlighted = true,
             rows = listOf(
-                HelpRow(R.string.help_row_no_sleep_data, HelpRowTarget.BrandSelection),
-                HelpRow(R.string.help_row_start_capturing, HelpRowTarget.NoOp), // TODO(❓): S7–S9 article not built
+                HelpRow(R.string.help_row_no_sleep_data, HelpRowTarget.BrandSelection(FLOW_CAUSE)),
+                HelpRow(R.string.help_row_start_capturing, HelpRowTarget.BrandSelection(FLOW_START)),
                 HelpRow(R.string.help_row_dont_setup, HelpRowTarget.Article(ARTICLE_DONT_SETUP)),
             ),
         ),
@@ -127,8 +138,15 @@ object HelpContent {
         ARTICLE_SCORE -> listOf(R.string.help_cat_insights, R.string.help_row_score_calc)
         ARTICLE_TOKENS_LEVEL -> listOf(R.string.help_cat_streaks, R.string.help_row_tokens_level)
         ARTICLE_CHANGE_ROUTINE -> listOf(R.string.help_cat_routine, R.string.help_row_change_routine)
+        ARTICLE_START -> listOf(R.string.help_cat_sleep_data, R.string.help_row_start_capturing)
         else -> null
     }
+
+    /**
+     * true = the article's breadcrumb ends with the app segment and breaks
+     * into two lines: "Sleep Data Capturing ›" / "…title… › <App>" (start flow).
+     */
+    fun breadcrumbEndsWithApp(articleId: String?): Boolean = articleId == ARTICLE_START
 
     fun blocksFor(articleId: String?, appId: String): List<Block> = when (articleId) {
         ARTICLE_PERMISSIONS -> permissionBlocks() // identical under all 3 apps
@@ -139,6 +157,7 @@ object HelpContent {
         ARTICLE_SCORE -> scoreBlocks()
         ARTICLE_TOKENS_LEVEL -> tokensLevelBlocks()
         ARTICLE_CHANGE_ROUTINE -> changeRoutineBlocks()
+        ARTICLE_START -> startBlocks(appOrDefault(appId))
         else -> emptyList() // missing/unknown article: render nothing, never crash
     }
 
@@ -415,5 +434,183 @@ object HelpContent {
         ),
         Block.Card(titleRes = R.string.help_a5_quick_title, bodyRes = R.string.help_a5_quick_body),
         Block.Card(titleRes = R.string.help_a5_rewards_title, bodyRes = R.string.help_a5_rewards_body),
+    )
+
+    // ── "How do I start sleep data capturing?" (brand flow → per-app article) ──
+    //
+    // Common shape: Title → grey intro → Quicklinks → Section headings, each
+    // followed by a merged Steps card (titled groups + divider). Quicklinks
+    // [section] indexes the top-level Block.Heading blocks in render order.
+    // TODO(❓): every "[label ↗]" link is a styled no-op — no URLs were
+    // supplied (F-Droid, Click here ×2, Gadgetbridge|Pairing, Github extractor).
+
+    private fun startBlocks(appId: String): List<Block> = when (appId) {
+        APP_SAMSUNG -> samsungStartBlocks()
+        APP_GOOGLE -> googleStartBlocks()
+        else -> gadgetbridgeStartBlocks() // Garmin, Amazfit, Huawei, Xiaomi / Redmi
+    }
+
+    // B1 — Google Health (Fitbit / Pixel).
+    private fun googleStartBlocks(): List<Block> = listOf(
+        Block.Title(R.string.help_row_start_capturing),
+        Block.Paragraph(R.string.help_start_intro_gg),
+        Block.Quicklinks(
+            R.string.help_start_quicklinks_label,
+            rows = listOf(
+                Block.Quicklink(R.string.help_start_s1_install_app, section = 0),
+                Block.Quicklink(R.string.help_start_s2_connect, section = 1),
+            ),
+        ),
+        Block.Heading(R.string.help_start_s1_install_app),
+        Block.Steps(
+            groups = listOf(
+                Block.StepGroup(
+                    R.string.help_start_grp_install_gg,
+                    items = listOf(Block.Step(R.string.help_start_gg_s1_g1_1)),
+                ),
+                Block.StepGroup(
+                    R.string.help_start_grp_pair_gg,
+                    items = listOf(
+                        Block.Step(R.string.help_start_gg_s1_g2_1),
+                        Block.Step(R.string.help_start_gg_s1_g2_2),
+                    ),
+                ),
+            ),
+        ),
+        Block.Heading(R.string.help_start_s2_connect),
+        Block.Note(R.string.help_start_note_hc),
+        Block.Steps(
+            items = listOf(
+                Block.Step(R.string.help_start_gg_s2_1),
+                Block.Step(R.string.help_start_gg_s2_2),
+                Block.Step(R.string.help_start_gg_s2_3),
+                Block.Step(R.string.help_start_gg_s2_4),
+                Block.Step(R.string.help_start_gg_s2_5),
+            ),
+        ),
+    )
+
+    // B2 — Samsung Health (Samsung Galaxy).
+    private fun samsungStartBlocks(): List<Block> = listOf(
+        Block.Title(R.string.help_row_start_capturing),
+        Block.Paragraph(R.string.help_start_intro_ss),
+        Block.Quicklinks(
+            R.string.help_start_quicklinks_label,
+            rows = listOf(
+                Block.Quicklink(R.string.help_start_s1_install_apps, section = 0),
+                Block.Quicklink(R.string.help_start_s2_connect, section = 1),
+            ),
+        ),
+        Block.Heading(R.string.help_start_s1_install_apps),
+        Block.Steps(
+            groups = listOf(
+                Block.StepGroup(
+                    R.string.help_start_grp_install_ss,
+                    items = listOf(Block.Step(R.string.help_start_ss_s1_g1_1)),
+                ),
+                Block.StepGroup(
+                    R.string.help_start_grp_install_wear,
+                    items = listOf(
+                        Block.Step(R.string.help_start_ss_s1_g2_1),
+                        Block.Step(R.string.help_start_ss_s1_g2_2),
+                        Block.Step(R.string.help_start_ss_s1_g2_3),
+                    ),
+                ),
+            ),
+        ),
+        Block.Heading(R.string.help_start_s2_connect),
+        Block.Note(R.string.help_start_note_hc),
+        Block.Steps(
+            items = listOf(
+                Block.Step(R.string.help_start_ss_s2_1),
+                Block.Step(R.string.help_start_ss_s2_2),
+                Block.Step(R.string.help_start_ss_s2_3),
+                Block.Step(R.string.help_start_ss_s2_4),
+            ),
+        ),
+    )
+
+    // B3 — Gadgetbridge (Garmin, Amazfit, Huawei, Xiaomi / Redmi).
+    private fun gadgetbridgeStartBlocks(): List<Block> = listOf(
+        Block.Title(R.string.help_row_start_capturing),
+        Block.Paragraph(R.string.help_start_intro_gb),
+        Block.Quicklinks(
+            R.string.help_start_quicklinks_label,
+            rows = listOf(
+                Block.Quicklink(R.string.help_start_s1_install_app, section = 0),
+                Block.Quicklink(R.string.help_start_s3_pair, section = 1),
+                Block.Quicklink(R.string.help_start_s3_connect, section = 2),
+            ),
+        ),
+        Block.Heading(R.string.help_start_s1_install_app),
+        Block.Steps(
+            groups = listOf(
+                Block.StepGroup(
+                    R.string.help_start_grp_install_gb,
+                    items = listOf(
+                        Block.Step(R.string.help_start_gb_s1_1),
+                        Block.Step(R.string.help_start_gb_s1_2),
+                        Block.Step(R.string.help_start_gb_s1_3),
+                    ),
+                ),
+            ),
+        ),
+        Block.Heading(R.string.help_start_s3_pair),
+        Block.Steps(
+            groups = listOf(
+                Block.StepGroup(
+                    R.string.help_start_grp_token,
+                    items = listOf(
+                        Block.Step(
+                            R.string.help_start_gb_s2_1,
+                            children = listOf(
+                                Block.Step(R.string.help_start_gb_s2_1a),
+                                Block.Step(R.string.help_start_gb_s2_1b),
+                            ),
+                        ),
+                        Block.Step(
+                            R.string.help_start_gb_s2_2,
+                            children = listOf(
+                                Block.Step(
+                                    R.string.help_start_gb_s2_2a,
+                                    children = listOf(
+                                        Block.Step(R.string.help_start_gb_s2_2a1),
+                                        Block.Step(R.string.help_start_gb_s2_2a2),
+                                    ),
+                                ),
+                                Block.Step(
+                                    R.string.help_start_gb_s2_2b,
+                                    children = listOf(
+                                        Block.Step(R.string.help_start_gb_s2_2b1),
+                                        Block.Step(R.string.help_start_gb_s2_2b2),
+                                    ),
+                                ),
+                            ),
+                        ),
+                        Block.Step(R.string.help_start_gb_s2_3),
+                        Block.Step(
+                            R.string.help_start_gb_s2_4,
+                            children = listOf(
+                                // Indented plain paragraph — NOT a bullet, NOT a Note box.
+                                Block.Step(R.string.help_start_gb_s2_4_note, bulleted = false),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+        Block.Heading(R.string.help_start_s3_connect),
+        Block.Note(R.string.help_start_note_hc),
+        Block.Steps(
+            items = listOf(
+                Block.Step(R.string.help_start_gb_s3_1),
+                Block.Step(R.string.help_start_gb_s3_2),
+                Block.Step(R.string.help_start_gb_s3_3),
+                Block.Step(R.string.help_start_gb_s3_4),
+                Block.Step(R.string.help_start_gb_s3_5),
+                Block.Step(R.string.help_start_gb_s3_6),
+                Block.Step(R.string.help_start_gb_s3_7),
+            ),
+        ),
     )
 }

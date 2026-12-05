@@ -24,17 +24,55 @@ sealed class Block {
     /** Yellow "! Note:" callout card. */
     data class Note(@param:StringRes val textRes: Int) : Block()
 
-    /** Numbered steps card; [startAt] continues numbering across cards. */
+    /**
+     * Numbered steps card; [startAt] continues numbering across cards.
+     * [groups] = the start-flow merged variant: ONE card holding titled
+     * groups separated by a 1dp divider (numbering restarts at 1 per group,
+     * group titles render near-black bold). Legacy articles leave [groups]
+     * empty and use [titleRes]/[items] exactly as before.
+     */
     data class Steps(
         @param:StringRes val titleRes: Int? = null,
         val startAt: Int = 1,
         val items: List<Step> = emptyList(),
+        val groups: List<StepGroup> = emptyList(),
     ) : Block()
+
+    /** One titled group inside a merged [Steps] card. */
+    data class StepGroup(
+        @param:StringRes val titleRes: Int,
+        val items: List<Step> = emptyList(),
+    )
 
     data class Step(
         @param:StringRes val textRes: Int,
-        /** String-res ids of nested bullet lines. */
-        val children: List<Int> = emptyList(),
+        /** Nested bullet lines; each may carry its own children (indent per depth). */
+        val children: List<Step> = emptyList(),
+        /**
+         * true = "• " bullet line; false = indented plain paragraph under the
+         * step (start-flow B3 step 4's trailing "Note: …" paragraph).
+         */
+        val bulleted: Boolean = true,
+    ) {
+        /** Flat call sites (S4–S6, A2, A5) keep passing plain string-res ids. */
+        constructor(textRes: Int, children: List<Int>) :
+            this(textRes, children = children.map { Step(it) })
+    }
+
+    /**
+     * Quicklinks card: small grey label + one bold dark-purple row per
+     * section (chevron + 1dp dividers); tapping a row smooth-scrolls to the
+     * article's [Heading] with that 0-based [Quicklink.section] index.
+     */
+    data class Quicklinks(
+        @param:StringRes val labelRes: Int,
+        val rows: List<Quicklink> = emptyList(),
+    ) : Block()
+
+    data class Quicklink(
+        @param:StringRes val textRes: Int,
+        /** Index into the article's top-level Heading blocks (render order). */
+        val section: Int,
     )
 
     /**

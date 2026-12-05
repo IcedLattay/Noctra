@@ -24,8 +24,9 @@ import android.text.style.UnderlineSpan
  *
  * Links: no URL was supplied for any link in the spec, so a link is styled
  * only and never becomes clickable — tapping it does nothing, cannot crash,
- * and cannot navigate. The trailing ` ↗` is stripped from the label (parity
- * with the original renderer; no S1–S6 content uses links).
+ * and cannot navigate. [parse] strips the trailing ` ↗` from the label (the
+ * roundtrip tests assert marker-free text); [render] re-appends it *inside*
+ * the link spans so the external-link icon is visible next to the label.
  * TODO(help-center): attach real URLs when provided.
  */
 object HelpText {
@@ -106,7 +107,11 @@ object HelpText {
         val builder = SpannableStringBuilder()
         for (segment in parse(raw)) {
             val start = builder.length
-            builder.append(segment.text)
+            // Links: parse stripped the " ↗" icon; render it back inside the
+            // colored + underlined span (underlined raw, not a bullet).
+            builder.append(
+                if (segment.kind == Kind.LINK) segment.text + " ↗" else segment.text,
+            )
             val end = builder.length
             val isBoldSegment = segment.kind == Kind.CHIP || segment.kind == Kind.BOLD
             val face = if (isBoldSegment) (bold ?: regular) else regular
