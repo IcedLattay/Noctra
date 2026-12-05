@@ -1104,4 +1104,31 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
             }
         }
     }
+
+    override fun onToggleForceSyncFailure(enabled: Boolean) {
+        com.noctra.app.utils.DebugSyncFault.forceFailure = enabled
+        Toast.makeText(
+            this@MainActivity,
+            if (enabled) "Next sync will fail (debug)" else "Force-failure off",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    override fun onToggleForceHealthConnectUnavailable(enabled: Boolean) {
+        com.noctra.app.utils.DebugSyncFault.forceHealthConnectUnavailable = enabled
+        Toast.makeText(
+            this@MainActivity,
+            if (enabled) "Health Connect will report unavailable (debug)" else "Force HC unavailable off",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    override fun onToggleForceSynced(enabled: Boolean) {
+        com.noctra.app.utils.DebugSyncFault.forceSynced = enabled
+        Toast.makeText(
+            this@MainActivity,
+            if (enabled) "Next sync will return Synced (debug)" else "Force-synced off",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
 }

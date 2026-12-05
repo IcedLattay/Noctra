@@ -41,7 +41,7 @@ class CompanionFragment : Fragment() {
     private var currentStageLevel: Int = -1
     private var previousOutfitAsset: String? = null
     private var isCustomizeMode = false
-    
+
     // Dialog Queue Logic
     private sealed class PendingDialog {
         data class MorningRecap(
@@ -89,7 +89,7 @@ class CompanionFragment : Fragment() {
                     )
                 dialog.setOnDismissCallback { onDialogClosed() }
                 dialog.setOnViewDetailsCallback {
-                    // Switch to the Performance TAB (not a push): analytics
+                    // Switch to the Progress TAB (not a push): analytics
                     // then lives on its own back stack and the companion
                     // tab stays pristine — returning to it can never
                     // restore an analytics screen on top.
@@ -344,7 +344,11 @@ class CompanionFragment : Fragment() {
                     showAllItems()
                 }
             }
-            
+
+            // FR-3.1: the sync outcome + remedy lives in the morning recap
+            // dialog (and on the Progress dashboard) — Letter B mockups —
+            // not as a label on this surface.
+
             if (state.error != null) {
                 android.widget.Toast.makeText(requireContext(), state.error, android.widget.Toast.LENGTH_LONG).show()
             }

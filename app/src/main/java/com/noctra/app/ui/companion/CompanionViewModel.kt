@@ -63,7 +63,9 @@ class CompanionViewModel(
         val lastSleepScore: Int? = null,
         val equippedOutfit: ShopItem? = null,
         val shopItems: List<ShopItemUiModel> = emptyList(),
-        val error: String? = null
+        val error: String? = null,
+        // FR-3.1: most recent sync outcome for last night
+        val syncResult: SleepSyncManager.SyncResult? = null
     )
 
     private val _uiState = MutableStateFlow(CompanionUiState())
@@ -122,6 +124,36 @@ class CompanionViewModel(
         loadData(userId, null)
     }
 
+    // FR-3.1: manual re-sync from the morning recap's remedy button. One at
+    // a time — a second tap while a sync runs is a no-op, not a second sync.
+    private var syncInFlight = false
+
+    fun syncNow() {
+        val userId = lastUserId ?: return
+        if (syncInFlight) return
+        syncInFlight = true
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            try {
+                val result = sleepSyncManager.syncSessionDate(
+                    userId, java.time.LocalDate.now().minusDays(1))
+                val latest = sleepRecordRepository.getLatestSleepRecord(userId)
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        syncResult = result,
+                        lastSleepScore = latest?.compositeScore ?: it.lastSleepScore
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "syncNow failed", e)
+                _uiState.update { it.copy(isLoading = false) }
+            } finally {
+                syncInFlight = false
+            }
+        }
+    }
+
     // Source of truth for the morning-recap once-per-day guard. Read fresh
     // at decision time so no caller (retry, reconnect auto-reload) can
     // bypass it by passing a stale or null parameter.
@@ -171,10 +203,12 @@ class CompanionViewModel(
                 val sessionDate = java.time.LocalDate.now().minusDays(1)
                 Log.d(TAG, "loadData — shownDate=$shownDate, sessionDate=$sessionDate, journeyStart=$journeyStart (caller said $lastShownSleepDate)")
                 val predatesJourney = journeyStart != null && sessionDate.isBefore(journeyStart)
+                // FR-3.1: capture the sync result so it can be surfaced with its remedy
+                var latestSyncResult: SleepSyncManager.SyncResult? = null
                 if (shownDate != sessionDate.toString() && !predatesJourney) {
                     Log.d(TAG, "loadData — triggering inline sync for $sessionDate")
-                    val syncResult = sleepSyncManager.syncSessionDate(userId, sessionDate)
-                    Log.d(TAG, "loadData — syncResult: $syncResult")
+                    latestSyncResult = sleepSyncManager.syncSessionDate(userId, sessionDate)
+                    Log.d(TAG, "loadData — syncResult: $latestSyncResult")
                 } else {
                     Log.d(TAG, "loadData — sync skipped (${if (predatesJourney) "night predates journey" else "already synced today"})")
                 }
@@ -197,7 +231,7 @@ class CompanionViewModel(
                     }
                 }
 
-                refreshData(userId, shownDate, triggerMorningPopup = true)
+                refreshData(userId, shownDate, triggerMorningPopup = true, syncResult = latestSyncResult)
             } catch (e: Exception) {
                 Log.e(TAG, "Load failed", e)
                 val isOffline = !networkObserver.checkNow()
@@ -221,7 +255,8 @@ class CompanionViewModel(
     private suspend fun refreshData(
         userId: String, 
         lastShownSleepDate: String?, 
-        triggerMorningPopup: Boolean = true
+        triggerMorningPopup: Boolean = true,
+        syncResult: SleepSyncManager.SyncResult? = null
     ) {
         try {
             val profile = userProfileRepository.getOrCreateProfile(userId)
@@ -268,7 +303,8 @@ class CompanionViewModel(
                         lastSleepScore = latestSleep?.compositeScore,
                         equippedOutfit = equippedOutfit,
                         shopItems = uiModels,
-                        error = null
+                        error = null,
+                        syncResult = syncResult
                     )
                 }
 
@@ -282,15 +318,20 @@ class CompanionViewModel(
                     // pass null, which used to bypass this guard after a
                     // process kill and re-show the recap. Pref is truth.
                     val shownDate = readShownSleepDate()
-                    if (latestSleep != null &&
-                        latestSleep.sessionDate == recapSessionDate &&
+                    // FR-3.1: the recap must also carry the remedy when there
+                    // is NO record (Letter B mockups 3–9 are recap states) —
+                    // a sync that actually ran, with any outcome, is what
+                    // makes the recap worth showing.
+                    val hasRecapRecord = latestSleep != null &&
+                        latestSleep.sessionDate == recapSessionDate
+                    if ((hasRecapRecord || syncResult != null) &&
                         shownDate != recapSessionDate &&
                         morningPopupEmittedForDate != recapSessionDate
                     ) {
                         morningPopupEmittedForDate = recapSessionDate
                         // TEMP (XP economy): the emitted bonus IS the stored
                         // frozen amount — display and award can't disagree.
-                        _showMorningPopup.emit(Pair(latestSleep.compositeScore ?: 0, latestSleep.xpAccrued))
+                        _showMorningPopup.emit(Pair(latestSleep?.compositeScore ?: 0, latestSleep?.xpAccrued ?: 0))
                     }
                 }
             }

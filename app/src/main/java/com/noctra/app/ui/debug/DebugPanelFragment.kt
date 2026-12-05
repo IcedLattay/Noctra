@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import com.google.android.material.switchmaterial.SwitchMaterial
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
@@ -41,6 +42,9 @@ interface DebugPanelListener {
     fun onResetMorningPopup()
     fun onSeedDemoData()
     fun onClearDemoData()
+    fun onToggleForceSyncFailure(enabled: Boolean)
+    fun onToggleForceHealthConnectUnavailable(enabled: Boolean)
+    fun onToggleForceSynced(enabled: Boolean)
 }
 
 class DebugPanelFragment : Fragment() {
@@ -91,6 +95,29 @@ class DebugPanelFragment : Fragment() {
         }
         view.findViewById<MaterialButton>(R.id.btn_simulate_missed).setOnClickListener {
             listener?.onSimulateMissedNight()
+        }
+
+        // FR-3.1: force the non-fatal Failed outcome (mockups 5/6) on demand.
+        // Reflects the live flag so the switch always shows the current state.
+        view.findViewById<SwitchMaterial>(R.id.switch_force_sync_failure).apply {
+            isChecked = com.noctra.app.utils.DebugSyncFault.forceFailure
+            setOnCheckedChangeListener { _, enabled ->
+                listener?.onToggleForceSyncFailure(enabled)
+            }
+        }
+
+        view.findViewById<SwitchMaterial>(R.id.switch_force_hc_unavailable).apply {
+            isChecked = com.noctra.app.utils.DebugSyncFault.forceHealthConnectUnavailable
+            setOnCheckedChangeListener { _, enabled ->
+                listener?.onToggleForceHealthConnectUnavailable(enabled)
+            }
+        }
+
+        view.findViewById<SwitchMaterial>(R.id.switch_force_synced).apply {
+            isChecked = com.noctra.app.utils.DebugSyncFault.forceSynced
+            setOnCheckedChangeListener { _, enabled ->
+                listener?.onToggleForceSynced(enabled)
+            }
         }
 
         // Section 4: Gamification
