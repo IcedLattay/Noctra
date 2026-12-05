@@ -6144,6 +6144,8 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
     - The single source for FR-3.1's sync-state wording and remedies: the fixed message per SyncResult outcome, the bold NoData heading, the muted-plus-purple troubleshooting spannable, the "Last synced" stamp, the remedy button label with its glyph (null meaning "no button" for the unsupported-device outcome), the installed-vs-unsupported Health Connect check (Android 13+, deliberately no package query), and the flags telling a surface which outcomes replace the score. The Progress dashboard and the morning recap both render from it, which makes the "remedy renders identically on both surfaces" acceptance criterion structural rather than a convention.
 
+    - FR-3.2: the dashboard Sync control carries an in-flight guard — two rapid taps produce exactly one sync request, no duplicate upsert. While `refresh()` is in flight, the Sync/Retry pill is disabled "Syncing…"; when it resolves, the pill returns to its outcome-correct label.
+
     - Type: Kotlin object
 
   - Today's Insight panel
