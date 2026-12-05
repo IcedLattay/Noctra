@@ -224,4 +224,73 @@
     <string name="help_a5_quick_body">When it\'s time for your pre-sleep routine, tapping the **Quick Routine** button will start the quick mode of your routine. Every saved activity runs at its shortest preset, in your saved order.</string>
     <string name="help_a5_rewards_title">Rewards</string>
     <string name="help_a5_rewards_body">Completing a routine rewards you with **100 Dream Tokens multiplied** by your streak multiplier. This also applies for routines that are done through the quick routine mode.</string>
+
+    <!-- S7–S9 — "How do I start sleep data capturing?" (brand flow → per-app articles). -->
+    <string name="help_s2_sub_start">Select your brand for troubleshooting steps.</string>
+    <string name="help_start_intro_gg">This article is a guide on setting up the necessary settings and applications for users who use Fitbit or Pixel wearable devices.</string>
+    <string name="help_start_intro_ss">This article is a guide on setting up the necessary settings and applications for users who use Samsung Galaxy wearable devices.</string>
+    <string name="help_start_intro_gb">This article is a guide on setting up the necessary settings and applications for users who use Huawei, Xiaomi / Redmi, Amazfit, and Garmin wearable devices.</string>
+
+    <string name="help_start_quicklinks_label">Quicklinks</string>
+    <string name="help_start_s1_install_app">Section 1: Installing the Companion App</string>
+    <string name="help_start_s1_install_apps">Section 1: Installing the Companion Apps</string>
+    <string name="help_start_s2_connect">Section 2: Connecting to Health Connect</string>
+    <string name="help_start_s3_pair">Section 2: Pairing Xiaomi and Amazfit devices to Gadgetbridge</string>
+    <string name="help_start_s3_connect">Section 3: Connecting to Health Connect</string>
+
+    <!-- Shared yellow Health-Connect note (B1 §2, B2 §2, B3 §3), wording from the mockup. -->
+    <string name="help_start_note_hc">Devices with **android versions below 14** do not have a built-in Health Connect feature to their device. In this case, you can **install it from Google\'s Play Store**.</string>
+
+    <!-- Merged-card group titles (near-black bold, new groups path only). -->
+    <string name="help_start_grp_install_gg">Install Google Health</string>
+    <string name="help_start_grp_pair_gg">Pair your Fitbit or Pixel devices to Google Health</string>
+    <string name="help_start_grp_install_ss">Install Samsung Health</string>
+    <string name="help_start_grp_install_wear">Install Galaxy Wearable</string>
+    <string name="help_start_grp_install_gb">Install GadgetBridge</string>
+    <string name="help_start_grp_token">Get an Authentication token</string>
+
+    <!-- B1 — Google Health (Fitbit / Pixel). -->
+    <string name="help_start_gg_s1_g1_1">Install the Google Health (Fitbit) app by Google LLC on Google\'s Play Store</string>
+    <string name="help_start_gg_s1_g2_1">Open Google Health\'s connection settings on the top left corner of the screen.</string>
+    <string name="help_start_gg_s1_g2_2">Connect a Pixel or Fitbit smartwatch</string>
+    <string name="help_start_gg_s2_1">Inside Google Health, open the connection settings on the top left corner of the screen.</string>
+    <string name="help_start_gg_s2_2">Open ==Partner apps== and select ==Sync your favourite health apps==.</string>
+    <string name="help_start_gg_s2_3">Select ==Fitness and wellness data==. It will open a popup dialog where you can set Google Health\'s permissions on Health Connect.</string>
+    <string name="help_start_gg_s2_4">You can directly enable ==Allow all== or only enable Google Health\'s **Permissions to write** for ==Sleep== and ==Vitals (Heart Rate)== data.</string>
+    <string name="help_start_gg_s2_5">Afterwards, you\'re done connecting Google Health to Health Connect.</string>
+
+    <!-- B2 — Samsung Health (Samsung Galaxy). -->
+    <string name="help_start_ss_s1_g1_1">Install the Samsung Health app by Samsung Electronics Co. on Google\'s Play Store</string>
+    <string name="help_start_ss_s1_g2_1">Install the Galaxy Wearable app by Samsung Electronics Co. on Google\'s Play Store</string>
+    <string name="help_start_ss_s1_g2_2">Connect your galaxy wearable device to the Galaxy Wearable app.</string>
+    <string name="help_start_ss_s1_g2_3">Once you\'re able to pair and connect your wearable device to the Wearable app via bluetooth, Samsung Health can start syncing your data from your watch.</string>
+    <string name="help_start_ss_s2_1">Inside Samsung Health, open the app settings on the top right corner of the screen.</string>
+    <string name="help_start_ss_s2_2">Press ==Health Connect.== It will open a popup dialog to enable permissions on Health Connect.</string>
+    <string name="help_start_ss_s2_3">You can directly enable ==Allow all== or only enable Samsung Health\'s **Permissions to write** for ==Sleep== and ==Vitals (Heart Rate)== data.</string>
+    <string name="help_start_ss_s2_4">Afterwards, you\'re done connecting Samsung Health to ==Health Connect==.</string>
+
+    <!-- B3 — Gadgetbridge (Garmin, Amazfit, Huawei, Xiaomi / Redmi). -->
+    <string name="help_start_gb_s1_1">Install the [F-Droid ↗] App Store</string>
+    <string name="help_start_gb_s1_2">Inside the F-Droid store, install ==Gadgetbridge==. After GadgetBridge is installed, you can uninstall F-Droid.</string>
+    <string name="help_start_gb_s1_3">Add a device to pair. If your device is ==Xiaomi== or ==Amazfit==, an Authentication token is required for pairing. [Click here ↗] on how to get an authentication token.</string>
+    <string name="help_start_gb_s2_1">Pair your wearable device first to their official apps</string>
+    <string name="help_start_gb_s2_1a">==Zepp== for Amazfit smartwatches and Older Mi Bands (up to Mi Band 7 non-Pro), Mi Scales</string>
+    <string name="help_start_gb_s2_1b">==Mi Fitness== for Newer Mi Bands (Mi Band 7 Pro, 8, 8 Active, 8 Pro, 9, 9 Active, 9 Pro, 10, 10 Pro, 11), Xiaomi and Redmi watches</string>
+    <string name="help_start_gb_s2_2">Extract the token using one of these methods depending which app your device pairs with. If you\'re paired with ==Zepp== [click here ↗], and if you\'re paired with ==Mi Fitness== [click here ↗].</string>
+    <string name="help_start_gb_s2_2a">**Getting an Authentication token from Zepp**</string>
+    <string name="help_start_gb_s2_2a1">Open this guide provided by the official Gadgetbridge Documentation on your computer and follow the steps.</string>
+    <string name="help_start_gb_s2_2a2">[Gadgetbridge | Pairing | Getting an Authentication Token from Zepp ↗]</string>
+    <string name="help_start_gb_s2_2b">**Getting an Authentication token from Mi Fitness**</string>
+    <string name="help_start_gb_s2_2b1">Use this token extractor project on a computer, and follow its short and easy-to-read instructions.</string>
+    <string name="help_start_gb_s2_2b2">[Github | Xiaomi Cloud Tokens Extractor by PiortMachowski ↗]</string>
+    <string name="help_start_gb_s2_3">Before entering the authentication key, remove first all permissions of the vendor app or uninstall it.</string>
+    <string name="help_start_gb_s2_4">Enter the authentication key on Gadgetbridge to complete the pairing process</string>
+    <string name="help_start_gb_s2_4_note">Note: If you unpair your wearable device from your vendor app or hard reset the wearable device, the authentication key becomes invalid and you will have to repeat the steps above again to get a new token to pair. However, you may uninstall the vendor app since it doesn\'t unpair the wearable device.</string>
+    <string name="help_start_gb_s3_1">Open Gadgetbridge and open the app settings located on the sidebar menu.</string>
+    <string name="help_start_gb_s3_2">Press ==External Integrations==, then press ==Health Connect==.</string>
+    <string name="help_start_gb_s3_3">Enable the ==Enable Health Connect Export== setting. It will open a popup dialog where you can enable Gadgetbridge\'s permissions on Health Connect.</string>
+    <string name="help_start_gb_s3_4">You can directly enable ==Allow all== or only enable Gadgetbridge\'s **Permissions to write** for ==Sleep== and ==Vitals (Heart Rate)== data.</string>
+    <string name="help_start_gb_s3_5">For the Initial Health Connect Sync, just proceed with syncing the last 7 days. You may choose to perform a sync now or later.</string>
+    <string name="help_start_gb_s3_6">Enable the ==Sync after device sync== setting. If this setting is disabled, Gadgetbridge will not sync the data to Health Connect when performing a sync with your watch.</string>
+    <string name="help_start_gb_s3_7">Afterwards, you\'re done connecting Gadgetbridge to Health Connect.</string>
 </resources>
