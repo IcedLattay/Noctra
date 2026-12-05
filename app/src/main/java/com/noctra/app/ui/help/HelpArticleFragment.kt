@@ -1,7 +1,13 @@
 package com.noctra.app.ui.help
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
+import android.text.Spannable
+import android.text.method.LinkMovementMethod
+import android.text.style.ClickableSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -36,6 +42,17 @@ class HelpArticleFragment : Fragment(R.layout.fragment_help_article) {
     /** Top-level section headings in render order — Quicklinks scroll targets. */
     private val sectionViews = mutableListOf<View>()
 
+    /**
+     * Tap actions for this article's `[label ↗]` links
+     * (HelpContent.linkActionsFor), consumed by [nextLinkHandler] in the same
+     * order the LINK segments are rendered.
+     */
+    private var linkActions: List<LinkAction> = emptyList()
+    private var linkCursor = 0
+
+    /** Views rendered from a string res — [LinkAction.ScrollTo] targets. */
+    private val scrollTargets = mutableMapOf<Int, View>()
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
@@ -67,6 +84,9 @@ class HelpArticleFragment : Fragment(R.layout.fragment_help_article) {
 
         val container = view.findViewById<LinearLayout>(R.id.articleContainer)
         sectionViews.clear()
+        linkActions = HelpContent.linkActionsFor(articleId, appId)
+        linkCursor = 0
+        scrollTargets.clear()
         HelpContent.blocksFor(articleId, appId).forEach { block ->
             container.addView(renderBlock(block, appName, inCard = false))
         }
@@ -77,6 +97,7 @@ class HelpArticleFragment : Fragment(R.layout.fragment_help_article) {
             is Block.Title -> paragraph(block.textRes, appName, 19f, true, purpleDark(), 0)
             is Block.Heading -> paragraph(block.textRes, appName, 15f, true, black(), 16).also {
                 if (!inCard) sectionViews.add(it) // Quicklinks scroll targets
+                scrollTargets[block.textRes] = it // LinkAction.ScrollTo targets
             }
             is Block.SectionHeading -> paragraph(block.textRes, appName, 14f, true, grey(), 16)
             is Block.Paragraph -> paragraph(block.textRes, appName, 14f, false, muted(), 12)
@@ -91,7 +112,7 @@ class HelpArticleFragment : Fragment(R.layout.fragment_help_article) {
                     .removePrefix("**Note:**")
                     .trimStart()
                 note.findViewById<TextView>(R.id.tvNote)
-                    .setText(HelpText.render(raw, regularFace, boldFace), TextView.BufferType.SPANNABLE)
+                    .setLinkedText(raw, regularFace)
                 note
             }
             is Block.Steps -> renderSteps(block, appName)
@@ -185,19 +206,66 @@ class HelpArticleFragment : Fragment(R.layout.fragment_help_article) {
             }
             rowView.addView(label)
             rowView.addView(chevron)
-            rowView.setOnClickListener {
-                val target = sectionViews.getOrNull(row.section) ?: return@setOnClickListener
-                val scroll = view?.findViewById<ScrollView>(R.id.articleScroll)
-                    ?: return@setOnClickListener
-                val targetLoc = IntArray(2)
-                val scrollLoc = IntArray(2)
-                target.getLocationInWindow(targetLoc)
-                scroll.getLocationInWindow(scrollLoc)
-                scroll.smoothScrollTo(0, scroll.scrollY + (targetLoc[1] - scrollLoc[1]))
-            }
+            rowView.setOnClickListener { scrollTo(sectionViews.getOrNull(row.section)) }
             rows.addView(rowView)
         }
         return card
+    }
+
+    /**
+     * Quicklinks rows and in-article link taps: smooth-scroll [target] to the
+     * top of the article's ScrollView (window coordinates, so nested card
+     * wrappers don't skew the offset). Missing target ⇒ no-op.
+     */
+    private fun scrollTo(target: View?) {
+        target ?: return
+        val scroll = view?.findViewById<ScrollView>(R.id.articleScroll) ?: return
+        val targetLoc = IntArray(2)
+        val scrollLoc = IntArray(2)
+        target.getLocationInWindow(targetLoc)
+        scroll.getLocationInWindow(scrollLoc)
+        scroll.smoothScrollTo(0, scroll.scrollY + (targetLoc[1] - scrollLoc[1]))
+    }
+
+    /** Opens [url] in the default browser; no-op when nothing can handle it. */
+    private fun openUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: ActivityNotFoundException) {
+            // No browser available — the link stays harmless.
+        }
+    }
+
+    /**
+     * Resolves the next `[label ↗]` LINK segment of the article to its
+     * configured action ([HelpContent.linkActionsFor], consumed in render
+     * order). No action left ⇒ null, and the link keeps its style as a
+     * harmless no-op.
+     */
+    private fun nextLinkHandler(label: String): (() -> Unit)? {
+        val action = linkActions.getOrNull(linkCursor)
+        linkCursor++
+        return when (action) {
+            is LinkAction.OpenUrl -> ({ openUrl(action.url) })
+            is LinkAction.ScrollTo -> ({ scrollTo(scrollTargets[action.targetRes]) })
+            null -> null
+        }
+    }
+
+    /**
+     * Renders [raw] with the article's link hook; installs LinkMovementMethod
+     * only when a ClickableSpan was actually attached, so link-free text keeps
+     * its previous touch behaviour.
+     */
+    private fun TextView.setLinkedText(raw: String, face: Typeface?) {
+        setText(
+            HelpText.render(raw, face, boldFace, ::nextLinkHandler),
+            TextView.BufferType.SPANNABLE,
+        )
+        val hasLink =
+            (text as? Spannable)?.getSpans(0, text.length, ClickableSpan::class.java)
+                ?.isNotEmpty() == true
+        if (hasLink) setMovementMethod(LinkMovementMethod.getInstance())
     }
 
     private fun addBullets(content: LinearLayout, bullets: List<Int>, appName: String) {
@@ -211,7 +279,7 @@ class HelpArticleFragment : Fragment(R.layout.fragment_help_article) {
                 setTextColor(dark())
                 typeface = regularFace
             }
-            bullet.text = HelpText.render("• " + text(res, appName), regularFace, boldFace)
+            bullet.setLinkedText("• " + text(res, appName), regularFace)
             content.addView(bullet)
         }
     }
@@ -242,7 +310,7 @@ class HelpArticleFragment : Fragment(R.layout.fragment_help_article) {
         icon.setBackgroundResource(column.bgRes)
         val label = view.findViewById<TextView>(R.id.tvColumnText)
         label.typeface = regularFace
-        label.text = HelpText.render(text(column.textRes, appName), regularFace, boldFace)
+        label.setLinkedText(text(column.textRes, appName), regularFace)
         pair.addView(
             view,
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
@@ -373,7 +441,8 @@ class HelpArticleFragment : Fragment(R.layout.fragment_help_article) {
             typeface = regularFace
         }
         val marker = if (child.bulleted) "• " else ""
-        view.text = HelpText.render(marker + text(child.textRes, appName), regularFace, boldFace)
+        view.setLinkedText(marker + text(child.textRes, appName), regularFace)
+        scrollTargets[child.textRes] = view // bold "Getting an Authentication token…" targets
         parent.addView(view)
         child.children.forEach { sub -> addStepChild(parent, sub, depth + 1, appName) }
     }
@@ -405,7 +474,7 @@ class HelpArticleFragment : Fragment(R.layout.fragment_help_article) {
         // falls back to a synthetic bold if the font resource ever fails to load.
         val face = if (isBold) Typeface.create(boldFace, Typeface.BOLD) else regularFace
         typeface = face
-        setText(HelpText.render(text(res, appName), face, boldFace), TextView.BufferType.SPANNABLE)
+        setLinkedText(text(res, appName), face)
     }
 
     /**

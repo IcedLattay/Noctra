@@ -4,10 +4,13 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.text.TextPaint
 import android.text.style.BackgroundColorSpan
+import android.text.style.ClickableSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
+import android.view.View
 
 /**
  * Inline markup renderer for help copy stored in strings_help_center.xml.
@@ -22,12 +25,14 @@ import android.text.style.UnderlineSpan
  * text — it never throws. [render] takes the app's Poppins faces so every
  * span carries the family explicitly (null faces are allowed for JVM tests).
  *
- * Links: no URL was supplied for any link in the spec, so a link is styled
- * only and never becomes clickable — tapping it does nothing, cannot crash,
- * and cannot navigate. [parse] strips the trailing ` ↗` from the label (the
- * roundtrip tests assert marker-free text); [render] re-appends it *inside*
- * the link spans so the external-link icon is visible next to the label.
- * TODO(help-center): attach real URLs when provided.
+ * Links: [render]'s optional `onLink` hook receives a link's label and returns
+ * the tap handler for it — the fragment resolves that to the article's
+ * configured action (open a URL / scroll in-article) in order of appearance.
+ * A link whose handler comes back null (no action configured) stays styled
+ * only: purple, underlined, never clickable, cannot crash or navigate.
+ * [parse] strips the trailing ` ↗` from the label (the roundtrip tests assert
+ * marker-free text); [render] re-appends it *inside* the link spans so the
+ * external-link icon is visible next to the label.
  */
 object HelpText {
 
@@ -103,7 +108,17 @@ object HelpText {
         return out
     }
 
-    fun render(raw: String, regular: Typeface? = null, bold: Typeface? = null): CharSequence {
+    /**
+     * Renders [raw] into spans. `onLink` is consulted once per LINK segment,
+     * in order of appearance; returning a handler makes that segment tappable
+     * (via [LinkSpan]), returning null keeps it a styled no-op.
+     */
+    fun render(
+        raw: String,
+        regular: Typeface? = null,
+        bold: Typeface? = null,
+        onLink: ((String) -> (() -> Unit)?)? = null,
+    ): CharSequence {
         val builder = SpannableStringBuilder()
         for (segment in parse(raw)) {
             val start = builder.length
@@ -159,9 +174,27 @@ object HelpText {
                         end,
                         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
                     )
+                    onLink?.invoke(segment.text)?.let { handler ->
+                        builder.setSpan(
+                            LinkSpan(handler),
+                            start,
+                            end,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                        )
+                    }
                 }
             }
         }
         return builder
+    }
+
+    /**
+     * Tap handler for a configured link. [updateDrawState] is deliberately a
+     * no-op: the default implementation repaints with the theme's link color,
+     * which would override the purple kept by the [ForegroundColorSpan] above.
+     */
+    private class LinkSpan(private val handler: () -> Unit) : ClickableSpan() {
+        override fun onClick(widget: View) = handler()
+        override fun updateDrawState(ds: TextPaint) = Unit
     }
 }

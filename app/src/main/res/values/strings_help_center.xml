@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- All help-center copy lives here (never in strings.xml). Inline markers:
-         ==text== yellow highlight chip · **text** bold · [label ↗] external link (styled, no URL yet). -->
+         ==text== yellow highlight chip · **text** bold · [label ↗] link (blue, underlined,
+         ↗ kept; tappable only when an action is configured — 3 external URLs / 3 in-article
+         scrolls in the Gadgetbridge start article, otherwise a harmless styled no-op). -->
 
     <!-- Settings entry row -->
     <string name="help_settings_row_title">Help center</string>

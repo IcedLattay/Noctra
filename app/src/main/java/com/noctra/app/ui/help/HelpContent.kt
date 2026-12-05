@@ -441,13 +441,39 @@ object HelpContent {
     // Common shape: Title → grey intro → Quicklinks → Section headings, each
     // followed by a merged Steps card (titled groups + divider). Quicklinks
     // [section] indexes the top-level Block.Heading blocks in render order.
-    // TODO(❓): every "[label ↗]" link is a styled no-op — no URLs were
-    // supplied (F-Droid, Click here ×2, Gadgetbridge|Pairing, Github extractor).
+    // "[label ↗]" links resolve through linkActionsFor() below; a link with
+    // no configured action stays a styled no-op.
 
     private fun startBlocks(appId: String): List<Block> = when (appId) {
         APP_SAMSUNG -> samsungStartBlocks()
         APP_GOOGLE -> googleStartBlocks()
         else -> gadgetbridgeStartBlocks() // Garmin, Amazfit, Huawei, Xiaomi / Redmi
+    }
+
+    // ── link wiring (3 external URLs, 3 in-article scrolls) ────────────────────
+
+    const val URL_F_DROID = "https://f-droid.org"
+    const val URL_GB_PAIRING =
+        "https://gadgetbridge.org/basics/pairing/huami-xiaomi-server/"
+    const val URL_XIAOMI_TOKENS =
+        "https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor"
+
+    /**
+     * Tap actions for an article's `[label ↗]` links, in order of appearance
+     * (HelpArticleFragment consumes them with a cursor while rendering).
+     * Only the Gadgetbridge start article has links today.
+     */
+    fun linkActionsFor(articleId: String?, appId: String): List<LinkAction> = when {
+        articleId != ARTICLE_START -> emptyList()
+        appOrDefault(appId) != APP_GADGETBRIDGE -> emptyList()
+        else -> listOf(
+            LinkAction.OpenUrl(URL_F_DROID),                          // s1_1 F-Droid
+            LinkAction.ScrollTo(R.string.help_start_s3_pair),         // s1_3 → Section 2
+            LinkAction.ScrollTo(R.string.help_start_gb_s2_2a),        // s2_2 → …from Zepp
+            LinkAction.ScrollTo(R.string.help_start_gb_s2_2b),        // s2_2 → …from Mi Fitness
+            LinkAction.OpenUrl(URL_GB_PAIRING),                       // s2_2a2
+            LinkAction.OpenUrl(URL_XIAOMI_TOKENS),                    // s2_2b2
+        )
     }
 
     // B1 — Google Health (Fitbit / Pixel).
