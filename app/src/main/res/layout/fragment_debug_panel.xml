@@ -157,6 +157,36 @@
                     <TextView
                         style="@style/DebugDescription"
                         android:text="When on, the sync returns a synthetic Synced outcome (score 82, 8 h 4 m) so mockups 1/2 can be reached without real Health Connect data. Leaves every other outcome untouched." />
+
+                    <View style="@style/DebugDivider" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_trigger_morning_notification"
+                        style="@style/DebugButton"
+                        android:text="Trigger Morning Notification" />
+                    <TextView
+                        style="@style/DebugDescription"
+                        android:text="Runs the same check as the 9:00 AM morning alarm: runs a real syncSessionDate, persists the result, and posts the &quot;Sleep data missing&quot; notification on the Morning Sleep Score channel if NoData. Respects the one-per-day guard and the user's notification toggle." />
+
+                    <View style="@style/DebugDivider" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_reset_notification_guard"
+                        style="@style/DebugButton"
+                        android:text="Reset Notification Guard" />
+                    <TextView
+                        style="@style/DebugDescription"
+                        android:text="Clears the persisted sync result, sync date, and one-per-day fire guard. Use this to re-test the morning notification path after it has already fired today." />
+
+                    <View style="@style/DebugDivider" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_run_morning_sync_worker"
+                        style="@style/DebugButton"
+                        android:text="Run MorningSyncWorker Now" />
+                    <TextView
+                        style="@style/DebugDescription"
+                        android:text="Enqueues a one-time WorkRequest for MorningSyncWorker, which runs a real syncSessionDate, persists the result, and calls handleSyncResult — the same code path as the 9:00 AM scheduled worker. Use this to test the worker path without waiting for the alarm." />
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 
