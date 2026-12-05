@@ -12,6 +12,9 @@ import androidx.lifecycle.lifecycleScope
 import com.noctra.app.R
 import com.noctra.app.domain.usecase.BedtimeAdherenceCalculator
 import com.noctra.app.domain.usecase.InsightGenerationUseCase
+import com.noctra.app.data.repository.SleepSyncManager
+import com.noctra.app.ui.common.SyncStateUi
+import com.noctra.app.utils.HealthConnectPermissionHelper
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -43,6 +46,7 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
         val statRestlessness = view.findViewById<TextView>(R.id.stat_restlessness)
         val muted = ContextCompat.getColor(requireContext(), R.color.analytics_muted)
         val score = ContextCompat.getColor(requireContext(), R.color.analytics_score)
+        val accent = score
         val black = ContextCompat.getColor(requireContext(), R.color.black)
         val loadingSpinner = view.findViewById<View>(R.id.loadingSpinner)
 
@@ -65,9 +69,125 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
         val trendChart = view.findViewById<SleepTrendChartView>(R.id.chart_trend)
         val trendPlaceholder = view.findViewById<TextView>(R.id.trend_placeholder)
 
+        // ─── FR-3.1: sync-state block inside the Last Night card ──────────
+        // Built ONCE here; the collector below only flips visibility/text, so
+        // a burst of state emissions can never duplicate views (the
+        // ScrollView rule that used to crash this screen).
+        val cardLastNight = view.findViewById<ViewGroup>(R.id.card_last_night)
+
+        val syncCard = android.widget.LinearLayout(requireContext()).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            visibility = View.GONE
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        }
+
+        // Message block: fixed height in the message-only mockups (3–9) so
+        // the copy sits centered with the button at the card's bottom, and
+        // wrap-content when the score above it is showing.
+        val syncBody = android.widget.LinearLayout(requireContext()).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val syncHeading = TextView(requireContext()).apply {
+            textSize = 15f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(black)
+            gravity = android.view.Gravity.CENTER
+            visibility = View.GONE
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+
+        val syncMessage = TextView(requireContext()).apply {
+            textSize = 13f
+            setTextColor(muted)
+            gravity = android.view.Gravity.CENTER
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val troubleshootingLink = TextView(requireContext()).apply {
+            textSize = 12f
+            setTextColor(muted)
+            gravity = android.view.Gravity.CENTER
+            visibility = View.GONE
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(14) }
+            // TODO(FR-5.x): lands in the help center's "Sleep Data Capturing"
+            // article; the host screen doesn't exist yet.
+            setOnClickListener { }
+        }
+
+        syncBody.addView(syncHeading)
+        syncBody.addView(syncMessage)
+        syncBody.addView(troubleshootingLink)
+
+        val syncButton = androidx.appcompat.widget.AppCompatButton(requireContext()).apply {
+            isAllCaps = false
+            gravity = android.view.Gravity.CENTER
+            textSize = 13f
+            setBackgroundResource(R.drawable.bg_sync_button)
+            setTextColor(android.graphics.Color.WHITE)
+            setPadding(dp(20), dp(9), dp(20), dp(9))
+            compoundDrawablePadding = dp(6)
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(14) }
+        }
+
+        // Glyphs tinted once and reused: retry is white on violet, the
+        // syncing spinner gray on lavender (mockups 2/4/6).
+        val retryGlyph = ContextCompat.getDrawable(requireContext(), R.drawable.ic_refresh)
+            ?.mutate()?.apply { setTint(android.graphics.Color.WHITE) }
+        val syncingGlyph = ContextCompat.getDrawable(requireContext(), R.drawable.ic_refresh)
+            ?.mutate()?.apply { setTint(0xFF5A5A5A.toInt()) }
+
+        syncCard.addView(syncBody)
+        syncCard.addView(syncButton)
+        cardLastNight.addView(syncCard)
+
+        // The one writer for the remedy button: violet + white for actions,
+        // lavender + gray + "Syncing…" while a sync runs (mockups 2/4/6).
+        fun showActionButton(label: String, icon: android.graphics.drawable.Drawable?, action: () -> Unit) {
+            syncButton.visibility = View.VISIBLE
+            syncButton.isEnabled = true
+            syncButton.text = label
+            syncButton.setTextColor(android.graphics.Color.WHITE)
+            syncButton.setCompoundDrawablesWithIntrinsicBounds(icon, null, null, null)
+            syncButton.setOnClickListener { action() }
+        }
+
+        fun showSyncingButton() {
+            syncButton.visibility = View.VISIBLE
+            syncButton.isEnabled = false
+            syncButton.text = SyncStateUi.SYNCING
+            syncButton.setTextColor(0xFF4D4D4D.toInt())
+            syncButton.setCompoundDrawablesWithIntrinsicBounds(syncingGlyph, null, null, null)
+            syncButton.setOnClickListener(null)
+        }
+
+        // "Last synced" stamp: written when a sync finishes, kept while the
+        // next one runs — mockup 2 keeps the previous time.
+        var lastSyncedStamp: String? = null
+
         val mainContent = view.findViewById<View>(R.id.mainContent)
         val noInternetView = view.findViewById<View>(R.id.noInternetView)
-
 
         // Detail block navigation — ±1 day per tap (§3 small steps)
         btnPrev.setOnClickListener { viewModel.shiftDetail(-1) }
@@ -174,9 +294,26 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
                 // most recent row, ignoring both range controls. The score keeps
                 // one fixed colour (§6 item 3); the band lives in the label text,
                 // so a low score reads as information rather than as an alarm.
-                val record = state.lastNightRecord
-                if (record != null) {
+                val syncResult = state.syncResult
+                val isSyncing = state.isLoading
+                // FR-3.1: the Synced result carries its own record — the
+                // parallel DB read in refresh() can land before the upsert.
+                val record = (syncResult as? SleepSyncManager.SyncResult.Synced)?.record
+                    ?: state.lastNightRecord
+
+                // Mockups 3–9: NoData / PermissionDenied / HC-unavailable
+                // replace the card body with their remedy — no score, no
+                // stats, no illustration behind the message.
+                val dataUnavailable = SyncStateUi.isDataUnavailable(syncResult)
+                val showScore = record != null && !dataUnavailable
+
+                lastNightDate.text =
+                    if (record != null) formatDate(record.sessionDate)
+                    else formatDate(LocalDate.now().minusDays(1).toString())
+
+                if (showScore && record != null) {
                     lastNightScore.visibility = View.VISIBLE
+                    lastNightLabel.visibility = View.VISIBLE
                     lastNightEmpty.visibility = View.GONE
                     lastNightStatsTop.visibility = View.VISIBLE
                     lastNightStatsBottom.visibility = View.VISIBLE
@@ -185,9 +322,8 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
                         it.width = ViewGroup.LayoutParams.WRAP_CONTENT
                         lastNightLabel.layoutParams = it
                     }
-                    lastNightDate.text = formatDate(record.sessionDate)
-                    lastNightScore.text =
-                        record.compositeScore?.toString() ?: getString(R.string.analytics_placeholder_dash)
+                    lastNightScore.text = record.compositeScore?.toString()
+                        ?: getString(R.string.analytics_placeholder_dash)
                     // Set explicitly rather than left to the XML: the no-data
                     // branch below mutes these, and a score that arrives after a
                     // failed load must win its colour back.
@@ -199,11 +335,11 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
                     statHr.text = record.avgHeartRateBpm?.let { "${it.toInt()} bpm" }
                         ?: getString(R.string.analytics_placeholder_dash)
                     statRestlessness.text = restlessnessLabel(record.movementEventCount)
-                } else {
-                    // Honest no-data state: score and stats hidden (no invented
-                    // numbers, no redundant dashes), message centered to match
-                    // the illustration block below it.
+                } else if (syncResult == null) {
+                    // Before the first sync resolves: the honest illustration
+                    // state (FR-3.1 AC: never an empty area), no sync block yet.
                     lastNightScore.visibility = View.GONE
+                    lastNightLabel.visibility = View.VISIBLE
                     lastNightEmpty.visibility = View.VISIBLE
                     lastNightStatsTop.visibility = View.GONE
                     lastNightStatsBottom.visibility = View.GONE
@@ -212,10 +348,90 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
                         lastNightLabel.layoutParams = it
                     }
                     lastNightLabel.textAlignment = View.TEXT_ALIGNMENT_CENTER
-                    lastNightDate.text =
-                        formatDate(LocalDate.now().minusDays(1).toString())
                     lastNightLabel.text = getString(R.string.analytics_no_sleep_data)
                     lastNightLabel.setTextColor(black)
+                } else {
+                    // The remedy IS the card body (mockups 3–9): score, label,
+                    // illustration and stats all step aside for the message.
+                    lastNightScore.visibility = View.GONE
+                    lastNightLabel.visibility = View.GONE
+                    lastNightEmpty.visibility = View.GONE
+                    lastNightStatsTop.visibility = View.GONE
+                    lastNightStatsBottom.visibility = View.GONE
+                }
+
+                // ─── FR-3.1: outcome + remedy, exactly as the mockups ──────
+                if (syncResult == null) {
+                    syncCard.visibility = View.GONE
+                } else {
+                    syncCard.visibility = View.VISIBLE
+                    // Message-only states get the mockups' tall, centered
+                    // body; with the score above it the block just wraps.
+                    (syncBody.layoutParams as android.widget.LinearLayout.LayoutParams).let {
+                        it.height = if (showScore) {
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        } else {
+                            dp(180)
+                        }
+                        syncBody.layoutParams = it
+                    }
+
+                    val heading = SyncStateUi.showHeading(syncResult)
+                    syncHeading.visibility = if (heading) View.VISIBLE else View.GONE
+                    if (heading) syncHeading.text = SyncStateUi.HEADING
+                    troubleshootingLink.visibility = if (heading) View.VISIBLE else View.GONE
+                    if (heading) troubleshootingLink.text =
+                        SyncStateUi.troubleshooting(requireContext())
+
+                    syncMessage.visibility = View.VISIBLE
+                    syncMessage.setTextColor(muted)
+                    syncMessage.text = SyncStateUi.body(syncResult)
+
+                    when {
+                        syncResult is SleepSyncManager.SyncResult.Synced -> {
+                            // Stamp only when no sync is running; while one is,
+                            // the previous stamp stays (mockup 2).
+                            if (!isSyncing) lastSyncedStamp = SyncStateUi.lastSynced()
+                            syncMessage.text = lastSyncedStamp ?: SyncStateUi.lastSynced()
+                            if (isSyncing) showSyncingButton()
+                            else showActionButton(SyncStateUi.SYNC, null) { viewModel.refresh() }
+                        }
+                        syncResult is SleepSyncManager.SyncResult.Failed -> {
+                            if (isSyncing) showSyncingButton()
+                            else showActionButton(
+                                SyncStateUi.RETRY, retryGlyph
+                            ) { viewModel.refresh() }
+                        }
+                        SyncStateUi.isDirectRemedy(syncResult) -> {
+                            // Settings / install are the fix — they stay live
+                            // even while a sync runs (mockups 7/8). No button
+                            // at all when the device can't run Health Connect
+                            // (mockup 9): one that can't install would lie.
+                            val label = SyncStateUi.actionLabel(syncResult)
+                            if (label == null) {
+                                syncButton.visibility = View.GONE
+                            } else if (syncResult is SleepSyncManager.SyncResult.PermissionDenied) {
+                                showActionButton(label, null) {
+                                    runCatching {
+                                        startActivity(android.content.Intent(
+                                            androidx.health.connect.client.HealthConnectClient
+                                                .ACTION_HEALTH_CONNECT_SETTINGS))
+                                    }
+                                }
+                            } else {
+                                showActionButton(label, null) {
+                                    runCatching {
+                                        startActivity(
+                                            HealthConnectPermissionHelper.getInstallIntent())
+                                    }
+                                }
+                            }
+                        }
+                        else -> {
+                            if (isSyncing) showSyncingButton()
+                            else showActionButton(SyncStateUi.SYNC, null) { viewModel.refresh() }
+                        }
+                    }
                 }
 
                 // §2.3 / §7: the use case decides the outcome and the number;
@@ -250,6 +466,10 @@ class AnalyticsDashboardFragment : Fragment(R.layout.fragment_analytics_dashboar
 
         viewModel.load(requireContext())
     }
+
+    /** dp → px for the views built in code (FR-3.1 sync block). */
+    private fun dp(v: Int): Int =
+        (v * resources.displayMetrics.density + 0.5f).toInt()
 
     /**
      * §8: the FAB slides up once scrolled past the middle of the screen's

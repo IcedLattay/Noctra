@@ -12,6 +12,7 @@ import com.noctra.app.data.model.SleepRecord
 import com.noctra.app.domain.usecase.HrBaselineUseCase
 import com.noctra.app.domain.usecase.SleepQualityProcessingUseCase
 import com.noctra.app.utils.HealthConnectPermissionHelper
+import com.noctra.app.utils.DebugSyncFault
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.Duration
@@ -85,6 +86,13 @@ class SleepSyncManager {
     // ---------------------------------------------------------------------
 
     fun isHealthConnectAvailable(context: Context = NoctraApplication.instance): Boolean {
+        // DEBUG-ONLY override for FR-3.1 mockup 8 testing (HC not installed).
+        // The flag is false in every normal run, so real availability checks are
+        // completely unchanged.
+        if (DebugSyncFault.forceHealthConnectUnavailable) {
+            Log.w(TAG, "DebugSyncFault.forceHealthConnectUnavailable — reporting HC unavailable")
+            return false
+        }
         return HealthConnectPermissionHelper.isAvailable(context)
     }
 
@@ -135,6 +143,35 @@ class SleepSyncManager {
         logParentId: String? = null
     ): SyncResult {
         Log.d(TAG, "syncSessionDate called for $sessionDate")
+
+        // DEBUG-ONLY fault injection (FR-3.1 mockups 5/6). The flag is false in
+        // every normal run, so this never alters real behaviour; when the debug
+        // panel flips it, we return the same non-fatal Failed outcome a genuine
+        // error would, exercising the Failed/Retry UI without a real I/O fault.
+        if (DebugSyncFault.forceFailure) {
+            Log.w(TAG, "DebugSyncFault.forceFailure set — returning synthetic Failed")
+            return SyncResult.Failed(
+                IllegalStateException("Forced sync failure (debug toggle)")
+            )
+        }
+
+        // DEBUG-ONLY: force a Synced outcome so mockups 1/2 can be reached
+        // without real Health Connect data. Checked after forceFailure so a
+        // forced failure wins if both are on.
+        if (DebugSyncFault.forceSynced) {
+            Log.w(TAG, "DebugSyncFault.forceSynced set — returning synthetic Synced")
+            val dateStr = sessionDate.toString()
+            val existing = sleepRecordRepository
+                .getRecordsInRange(userId, dateStr, dateStr)
+                .firstOrNull()
+            val record = DebugSyncFault.syncedRecord(userId, sessionDate, existing?.id)
+            try {
+                sleepRecordRepository.insertRecord(record)
+            } catch (e: Exception) {
+                Log.e(TAG, "Force-synced record insert failed", e)
+            }
+            return SyncResult.Synced(record, isPartial = false)
+        }
 
         if (!isHealthConnectAvailable()) {
             Log.w(TAG, "Health Connect unavailable")

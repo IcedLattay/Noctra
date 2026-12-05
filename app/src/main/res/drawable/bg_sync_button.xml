@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FR-3.1: the remedy pill inside the sync-state card (Sync / Retry /
+     Open Health Connect Settings / Install Health Connect). Flat violet when
+     enabled — matches the Letter B mockups — and muted lavender while
+     disabled, which is exactly what the mockups' "Syncing…" state shows. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <shape android:shape="rectangle">
+            <solid android:color="#C9C2E6" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#4A1FD1" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/noctra_purple_light" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+</selector>
