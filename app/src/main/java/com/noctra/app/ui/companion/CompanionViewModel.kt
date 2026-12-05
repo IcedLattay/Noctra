@@ -1,6 +1,7 @@
 package com.noctra.app.ui.companion
 
 import android.app.Application
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
@@ -17,6 +18,7 @@ import com.noctra.app.domain.usecase.DataSeedingUseCase
 import com.noctra.app.domain.usecase.ReconciliationAuditUseCase
 import com.noctra.app.data.model.RewardLedger
 import com.noctra.app.utils.NetworkObserver
+import com.noctra.app.workers.MorningNotificationScheduler
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.OffsetDateTime
 
 class CompanionViewModel(
@@ -137,6 +140,10 @@ class CompanionViewModel(
             try {
                 val result = sleepSyncManager.syncSessionDate(
                     userId, java.time.LocalDate.now().minusDays(1))
+                // FR-3.5: shared entry point — posts NoData notification,
+                // cancels on Synced, does nothing otherwise. Keeps recap and
+                // notification in agreement (AC 6).
+                MorningNotificationScheduler.handleSyncResult(getApplication<Application>(), result)
                 val latest = sleepRecordRepository.getLatestSleepRecord(userId)
                 _uiState.update {
                     it.copy(
@@ -308,27 +315,35 @@ class CompanionViewModel(
                     )
                 }
 
-                // 5. Morning Popup check — the recap is about LAST NIGHT's
-                // session (dated yesterday). Show once per session date:
-                // records get written twice (provisional + finalization), so
-                // the flag — not record existence — is the gate.
+                // 5. Morning Popup check (FR-4.3 & DC-13) — the recap is about
+                // LAST NIGHT's session (dated yesterday).
+                // Re-firing rule (DC-13):
+                // - Never shown for this date yet -> fire (whether record exists or not).
+                // - Shown "no_data" previously -> re-fire once with the score if data arrived later.
+                // - Shown "score" previously -> never fire again for that date.
                 if (triggerMorningPopup) {
-                    val recapSessionDate = java.time.LocalDate.now().minusDays(1).toString()
-                    // Fresh pref read, not the parameter: callers like retry()
-                    // pass null, which used to bypass this guard after a
-                    // process kill and re-show the recap. Pref is truth.
-                    val shownDate = readShownSleepDate()
-                    // FR-3.1: the recap must also carry the remedy when there
-                    // is NO record (Letter B mockups 3–9 are recap states) —
-                    // a sync that actually ran, with any outcome, is what
-                    // makes the recap worth showing.
+                    val recapSessionDate = LocalDate.now().minusDays(1).toString()
+                    val prefs = getApplication<Application>()
+                        .getSharedPreferences("noctra_prefs", Context.MODE_PRIVATE)
+                    val lastShownState = prefs.getString("recap_state_$recapSessionDate", null)
                     val hasRecapRecord = latestSleep != null &&
                         latestSleep.sessionDate == recapSessionDate
-                    if ((hasRecapRecord || syncResult != null) &&
-                        shownDate != recapSessionDate &&
-                        morningPopupEmittedForDate != recapSessionDate
-                    ) {
+
+                    val shouldEmit = when (lastShownState) {
+                        null -> true // Never shown for this date yet
+                        "no_data" -> hasRecapRecord // Re-fire once if data arrived later (DC-13)
+                        "score" -> false // Already shown with score, never again today
+                        else -> false
+                    }
+
+                    if (shouldEmit) {
+                        val newState = if (hasRecapRecord) "score" else "no_data"
+                        prefs.edit()
+                            .putString("recap_state_$recapSessionDate", newState)
+                            .putString("last_shown_sleep_date", recapSessionDate)
+                            .apply()
                         morningPopupEmittedForDate = recapSessionDate
+
                         // TEMP (XP economy): the emitted bonus IS the stored
                         // frozen amount — display and award can't disagree.
                         _showMorningPopup.emit(Pair(latestSleep?.compositeScore ?: 0, latestSleep?.xpAccrued ?: 0))

@@ -16,6 +16,7 @@ import com.noctra.app.domain.usecase.BedtimeAdherenceCalculator
 import com.noctra.app.domain.usecase.InsightGenerationUseCase
 import com.noctra.app.utils.NetworkObserver
 import com.noctra.app.utils.UserSession
+import com.noctra.app.workers.MorningNotificationScheduler
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -248,6 +249,11 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
                         val ln = lastNight.await()
                         val p = profile.await()
                         val sr = sync.await()
+                        // FR-3.5: shared entry point for every sync outcome —
+                        // posts NoData notification, cancels on Synced, does
+                        // nothing otherwise. Keeps dashboard and notification
+                        // in agreement (AC 6).
+                        MorningNotificationScheduler.handleSyncResult(getApplication<Application>(), sr)
 
                         _state.value = _state.value.copy(
                             isLoading = false,
