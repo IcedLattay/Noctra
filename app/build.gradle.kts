@@ -55,7 +55,7 @@ android {
     }
 
     signingConfigs {
-        if (keystoreProperties.isNotEmpty()) {
+        if (keystoreProperties.isNotEmpty() && keystoreProperties.getProperty("storeFile") != null) {
             create("release") {
                 storeFile = file(keystoreProperties.getProperty("storeFile"))
                 storePassword = keystoreProperties.getProperty("storePassword")
@@ -71,7 +71,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.findByName("release")
+            val releaseSigning = signingConfigs.findByName("release")
+            if (releaseSigning != null && keystoreProperties.getProperty("storeFile") != null) {
+                signingConfig = releaseSigning
+            }
         }
     }
     compileOptions {
@@ -148,11 +151,17 @@ dependencies {
 afterEvaluate {
     val releaseVersion: String = android.defaultConfig.versionName ?: "0"
     val releaseApk = layout.buildDirectory.file("outputs/apk/release/app-release.apk")
+    val unsignedApk = layout.buildDirectory.file("outputs/apk/release/app-release-unsigned.apk")
 
     tasks.matching { it.name == "assembleRelease" }.configureEach {
         doLast {
-            val apk = releaseApk.get().asFile
-            check(apk.exists()) { "app-release.apk not found at $apk" }
+            val apk = if (releaseApk.get().asFile.exists()) {
+                releaseApk.get().asFile
+            } else if (unsignedApk.get().asFile.exists()) {
+                unsignedApk.get().asFile
+            } else {
+                throw IllegalStateException("Neither app-release.apk nor app-release-unsigned.apk found at outputs/apk/release/")
+            }
 
             val artifact = File(apk.parentFile, "Noctra-$releaseVersion.apk")
             apk.copyTo(artifact, overwrite = true)
