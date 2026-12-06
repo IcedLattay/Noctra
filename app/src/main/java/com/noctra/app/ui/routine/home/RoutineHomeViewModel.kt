@@ -10,6 +10,7 @@ import com.noctra.app.data.repository.RoutineRepository
 import com.noctra.app.data.repository.RoutineSessionRepository
 import com.noctra.app.data.repository.UserProfileRepository
 import com.noctra.app.domain.routine.QuickRoutine
+import com.noctra.app.ui.streak.StreakRules
 import com.noctra.app.utils.NetworkObserver
 import com.noctra.app.utils.DebugSettings
 import com.noctra.app.data.utils.RoutinePersistenceHelper
@@ -74,7 +75,9 @@ class RoutineHomeViewModel(application: Application) : AndroidViewModel(applicat
             val totalDurationMinutes: Int,
             val targetBedtime: String,
             val routineStartTime: String,
-            val currentStreak: Int
+            val currentStreak: Int,
+            /** P7: first miss set and streak above zero (StreakRules.isAtRisk). */
+            val streakAtRisk: Boolean = false
         ) : RoutineHomeState()
 
         data class InWindow(
@@ -82,7 +85,8 @@ class RoutineHomeViewModel(application: Application) : AndroidViewModel(applicat
             val totalDurationMinutes: Int,
             val targetBedtime: String,
             val routineStartTime: String,
-            val currentStreak: Int
+            val currentStreak: Int,
+            val streakAtRisk: Boolean = false
         ) : RoutineHomeState()
 
         /**
@@ -94,10 +98,14 @@ class RoutineHomeViewModel(application: Application) : AndroidViewModel(applicat
             val activities: List<Activity>,
             val totalDurationMinutes: Int,
             val currentStreak: Int,
-            val resumeStepIndex: Int
+            val resumeStepIndex: Int,
+            val streakAtRisk: Boolean = false
         ) : RoutineHomeState()
 
-        data class Completed(val currentStreak: Int) : RoutineHomeState()
+        data class Completed(
+            val currentStreak: Int,
+            val streakAtRisk: Boolean = false
+        ) : RoutineHomeState()
         data class Error(val message: String) : RoutineHomeState()
     }
 
@@ -193,7 +201,9 @@ class RoutineHomeViewModel(application: Application) : AndroidViewModel(applicat
                 // to resolve — this just short-circuits straight to the
                 // Resumable state.
                 if (RoutinePersistenceHelper.hasActiveSession()) {
-                    val streak = rewardLedgerRepository.getRewardLedger(userId)?.currentStreak ?: 0
+                    // P7: one read gives both the streak and the at-risk flag (read-only).
+                    val ledger = rewardLedgerRepository.getRewardLedger(userId)
+                    val streak = ledger?.currentStreak ?: 0
                     // FR-1.4: a Quick session resumes as Quick, so show the durations
                     // and total it will actually run, not the saved ones.
                     val quick = RoutinePersistenceHelper.isQuickMode()
@@ -202,7 +212,8 @@ class RoutineHomeViewModel(application: Application) : AndroidViewModel(applicat
                         activities = resumeSteps,
                         totalDurationMinutes = if (quick) QuickRoutine.totalMinutes(resumeSteps) else totalDuration,
                         currentStreak = streak,
-                        resumeStepIndex = RoutinePersistenceHelper.getCurrentStepIndex()
+                        resumeStepIndex = RoutinePersistenceHelper.getCurrentStepIndex(),
+                        streakAtRisk = StreakRules.isAtRisk(ledger)
                     )
                     return@launch
                 }
@@ -215,11 +226,17 @@ class RoutineHomeViewModel(application: Application) : AndroidViewModel(applicat
                 val alreadyCompleted = if (DebugSettings.skipCompletionCheck.value) false else {
                     routineSessionRepository.hasCompletedSessionForDate(userId, todayDate)
                 }
-                val streak = rewardLedgerRepository.getRewardLedger(userId)?.currentStreak ?: 0
+                // P7: one read gives both the streak and the at-risk flag (read-only).
+                val ledger = rewardLedgerRepository.getRewardLedger(userId)
+                val streak = ledger?.currentStreak ?: 0
+                val streakAtRisk = StreakRules.isAtRisk(ledger)
                 android.util.Log.d("StreakDebug", "HOME: reading as userId=$userId, got streak=$streak")
 
                 if (alreadyCompleted) {
-                    _state.value = RoutineHomeState.Completed(currentStreak = streak)
+                    _state.value = RoutineHomeState.Completed(
+                        currentStreak = streak,
+                        streakAtRisk = streakAtRisk
+                    )
                     return@launch
                 }
 
@@ -239,7 +256,8 @@ class RoutineHomeViewModel(application: Application) : AndroidViewModel(applicat
                         totalDurationMinutes = totalDuration,
                         targetBedtime        = formatTime(targetBedtimeParsed),
                         routineStartTime     = formatTime(windowOpen),
-                        currentStreak        = streak
+                        currentStreak        = streak,
+                        streakAtRisk         = streakAtRisk
                     )
                 } else {
                     val targetBedtimeParsed = parseTime(targetBedtimeRaw)
@@ -249,7 +267,8 @@ class RoutineHomeViewModel(application: Application) : AndroidViewModel(applicat
                         totalDurationMinutes = totalDuration,
                         targetBedtime        = formatTime(targetBedtimeParsed),
                         routineStartTime     = formatTime(windowOpen),
-                        currentStreak        = streak
+                        currentStreak        = streak,
+                        streakAtRisk         = streakAtRisk
                     )
                 }
 

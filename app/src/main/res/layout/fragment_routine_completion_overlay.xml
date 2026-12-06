@@ -133,10 +133,16 @@
                 android:layout_marginEnd="20dp"
                 android:background="#F0F0F0" />
 
-            <!-- Row 3: Current Streak -->
+            <!-- Row 3: Current Streak. P7: the row opens the Streak Rules sheet
+                 (ⓘ at its end). No at-risk indicator here: the completion that
+                 opened this overlay has just cleared the first miss. -->
             <LinearLayout
+                android:id="@+id/ll_streak_row"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
                 android:paddingStart="20dp"
@@ -179,6 +185,13 @@
                         tools:text="1 days" />
 
                 </LinearLayout>
+
+                <!-- P7: info control, opens the Streak Rules sheet -->
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_info_circle" />
 
             </LinearLayout>
 

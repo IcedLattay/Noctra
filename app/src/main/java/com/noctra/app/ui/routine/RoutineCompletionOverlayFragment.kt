@@ -15,7 +15,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.noctra.app.R
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.noctra.app.domain.usecase.RewardCalculationUseCase
+import com.noctra.app.ui.streak.StreakRulesSheet
 import kotlinx.coroutines.launch
 
 /**
@@ -41,6 +43,7 @@ class RoutineCompletionOverlayFragment : Fragment() {
 
     private lateinit var tvTokensEarned: TextView
     private lateinit var tvStreak: TextView
+    private lateinit var streakRow: View
 
     // ─── Constants ────────────────────────────────────────────────────────────
 
@@ -72,6 +75,10 @@ class RoutineCompletionOverlayFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         autoDismissHandler.removeCallbacksAndMessages(null)
+        // Detach first so closing the sheet here can't restart the timer.
+        streakRulesSheet?.setOnDismissListener(null)
+        streakRulesSheet?.dismiss()
+        streakRulesSheet = null
     }
 
     // ─── Setup ────────────────────────────────────────────────────────────────
@@ -79,6 +86,8 @@ class RoutineCompletionOverlayFragment : Fragment() {
     private fun bindViews(view: View) {
         tvTokensEarned = view.findViewById(R.id.tv_tokens_earned)
         tvStreak       = view.findViewById(R.id.tv_streak)
+        streakRow      = view.findViewById(R.id.ll_streak_row)
+        streakRow.setOnClickListener { openStreakRules() }
     }
 
     /**
@@ -111,9 +120,34 @@ class RoutineCompletionOverlayFragment : Fragment() {
     private fun populateRewards(result: RewardCalculationUseCase.RewardResult) {
         tvTokensEarned.text = "+${result.tokensEarned}"
 
-        // Streak = currentStreak + 1 (tonight counts)
-        val newStreak = (routineViewModel.currentStreak + 1)
-        tvStreak.text = "$newStreak ${if (newStreak == 1) "day" else "days"}"
+        // P7: the streak the completion actually wrote to the ledger (the
+        // offline fallback's calculate() also fills newStreak). The old
+        // "home streak + 1" was wrong whenever the chain restarted.
+        val newStreak = result.newStreak
+        val streakText = "$newStreak ${if (newStreak == 1) "day" else "days"}"
+        tvStreak.text = streakText
+        streakRow.contentDescription =
+            "Current streak, $streakText. " + getString(R.string.streak_rules_info_cd)
+    }
+
+    // ─── Streak Rules (P7) ────────────────────────────────────────────────────
+
+    private var streakRulesSheet: BottomSheetDialog? = null
+
+    /**
+     * Opens the Streak Rules sheet (SRS UC-2.1.3). The 4-second auto-close is
+     * paused while the sheet is open and restarts in full when it closes, so
+     * the user comes back to this same overlay. "Learn more" leaves for the
+     * help article; back from there re-creates this overlay, which starts its
+     * own 4 seconds again.
+     */
+    private fun openStreakRules() {
+        if (streakRulesSheet?.isShowing == true) return
+        autoDismissHandler.removeCallbacksAndMessages(null)
+        streakRulesSheet = StreakRulesSheet.show(this) {
+            streakRulesSheet = null
+            if (view != null) scheduleAutoDismiss()
+        }
     }
 
     // ─── Auto Dismiss ─────────────────────────────────────────────────────────

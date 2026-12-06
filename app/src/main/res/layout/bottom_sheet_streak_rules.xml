@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P7 (SRS UC-2.1.3): Streak Rules sheet, opened from the ⓘ next to the
+     streak on the routine home, the completion overlay and the Profile.
+     Short version only: the four rules (filled in code from StreakRules),
+     a link to the help center's "How do streaks work?" article, and Got it.
+     Read-only — opening or closing it changes nothing. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@android:color/white"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="16dp"
+    android:paddingBottom="24dp">
+
+    <!-- Drag handle (purely visual) -->
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/bedtime_pill_background" />
+
+    <TextView
+        android:id="@+id/tv_streak_rules_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:accessibilityHeading="true"
+        android:fontFamily="@font/poppinsbold"
+        android:text="@string/streak_rules_title"
+        android:textColor="@color/noctra_purple_dark"
+        android:textSize="22sp" />
+
+    <!-- One item_streak_rule_row per rule, filled in code -->
+    <LinearLayout
+        android:id="@+id/ll_streak_rules_rows"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:orientation="vertical" />
+
+    <TextView
+        android:id="@+id/tv_streak_rules_learn_more"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="?attr/selectableItemBackground"
+        android:fontFamily="@font/poppinsbold"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:text="@string/streak_rules_learn_more"
+        android:textColor="@color/noctra_purple"
+        android:textSize="14sp" />
+
+    <Button
+        android:id="@+id/btn_streak_rules_got_it"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_button_primary"
+        android:fontFamily="@font/poppinsbold"
+        android:stateListAnimator="@null"
+        android:text="@string/streak_rules_got_it"
+        android:textAllCaps="false"
+        android:textColor="@android:color/white"
+        android:textSize="16sp"
+        app:backgroundTint="@null" />
+</LinearLayout>

@@ -18,6 +18,7 @@ import com.noctra.app.data.repository.RewardLedgerRepository
 import com.noctra.app.data.repository.RoutineSessionRepository
 import com.noctra.app.data.repository.ShopRepository
 import com.noctra.app.domain.usecase.CompanionEvolutionUseCase
+import com.noctra.app.ui.streak.StreakRules
 
 class UserProfileViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -96,6 +97,8 @@ class UserProfileViewModel(application: Application) : AndroidViewModel(applicat
                     displayName = profile.displayName,
                     email = profile.email,
                     currentStreak = currentStreak,
+                    // P7: from the ledger already read above — read-only.
+                    streakAtRisk = StreakRules.isAtRisk(ledger),
                     longestStreak = longestStreak,
                     routinesCompleted = routinesCompleted,
                     stageNumber = evolution.stageLevel,
@@ -152,6 +155,8 @@ data class ProfileUiState(
     val displayName: String = "",
     val email: String? = null,
     val currentStreak: Int = 0,
+    /** P7: first miss set and streak above zero (StreakRules.isAtRisk). */
+    val streakAtRisk: Boolean = false,
     val longestStreak: Int = 0,
     val routinesCompleted: Int = 0,
     val stageNumber: Int = 1,
