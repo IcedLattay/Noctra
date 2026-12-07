@@ -74,7 +74,7 @@ Noctra is explicitly not designed as a clinical sleep intervention. It does not 
     </tr>
     <tr>
       <td>Streak</td>
-      <td>A consecutive count of nights on which the user completed their pre-sleep routine. A first missed night leaves the count intact behind a warning flag; a second consecutive missed night resets it to zero.</td>
+      <td>A consecutive count of nights on which the user completed their pre-sleep routine. A first missed night leaves the count intact behind a warning flag; a second consecutive missed night resets it to zero. Wherever the user's own streak is shown (routine home, completion overlay, Profile), an ⓘ opens the Streak Rules sheet, and the streak is marked "At risk" while the warning flag is set and the count is above zero.</td>
     </tr>
     <tr>
       <td>Streak Multiplier</td>
@@ -2847,7 +2847,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - UserProfileFragment 
     
-    - The Profile tab root destination. The header offers edit display name, settings, add friend (with a pending request count badge), and trophy actions. The body shows the display name, email, the three lifetime stats (current streak, longest streak, routines completed), and the companion stage block: stage name and number, the XP progress message toward the next stage, the stage expression face, and the Lottie avatar rendering the equipped outfit frozen on its charged frame, with a small spinner while a new composition resolves. The edit icon opens EditDisplayNameDialog. Settings, add friend, and trophy navigate to SettingsFragment, SocialFragment, and LeaderboardFragment; the bottom navigation bar stays visible since this is a tab root destination. The pending friend request count is fetched through FriendshipRepository and displayed both as a header badge and as the Profile tab badge on the bottom navigation bar. Loading shows a pulsing skeleton until the first successful load, refreshes keep the content visible under the swipe-refresh spinner, and the offline state replaces the content with a retry view. The profile and the request count reload on every resume.
+    - The Profile tab root destination. The header offers edit display name, settings, add friend (with a pending request count badge), and trophy actions. The body shows the display name, email, the three lifetime stats (current streak, longest streak, routines completed), and the companion stage block: stage name and number, the XP progress message toward the next stage, the stage expression face, and the Lottie avatar rendering the equipped outfit frozen on its charged frame, with a small spinner while a new composition resolves. The edit icon opens EditDisplayNameDialog. Settings, add friend, and trophy navigate to SettingsFragment, SocialFragment, and LeaderboardFragment; the bottom navigation bar stays visible since this is a tab root destination. The pending friend request count is fetched through FriendshipRepository and displayed both as a header badge and as the Profile tab badge on the bottom navigation bar. Loading shows a pulsing skeleton until the first successful load, refreshes keep the content visible under the swipe-refresh spinner, and the offline state replaces the content with a retry view. The profile and the request count reload on every resume. Streak rules (P7, SRS UC-1.5.1): the Current Streak stat carries an ⓘ, and tapping it opens the Streak Rules sheet (StreakRulesSheet, Section 2.1); closing the sheet leaves the Profile as it was. While the first miss is set and the streak is above zero, a warning icon and "At risk" show next to the number. Both only read the ledger the screen already loaded; nothing is written.
 
     - Type: Fragment (Kotlin) 
 
@@ -2861,7 +2861,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - UserProfileViewModel
 
-    - An AndroidViewModel, since connectivity observation needs the application context, obtained per fragment through viewModels(). Exposes profileData: StateFlow<ProfileUiState> holding displayName, email, currentStreak, longestStreak, routinesCompleted, stageNumber, stageName, xpToNextStageMessage, stageAvatarRes, outfitAsset, isOffline, isLoading, and hasLoaded. loadProfile checks connectivity first, then reads the profile, the reward ledger (current streak, longest streak, and total XP), the completed-session count, the companion evolution stage derived from total XP with the matching XP-to-next-stage message, and the equipped outfit's asset name for the avatar; a failure while online leaves the last loaded state in place. The init block observes connectivity pushes: going offline flips to the offline state immediately, and reconnecting while that state is showing triggers an automatic reload. updateDisplayName persists through UserProfileRepository and updates the local state at once so the change appears without a refetch. retry clears the offline state and reloads. getAvatarResForStage maps the five evolution stages to their expression drawables.
+    - An AndroidViewModel, since connectivity observation needs the application context, obtained per fragment through viewModels(). Exposes profileData: StateFlow<ProfileUiState> holding displayName, email, currentStreak, streakAtRisk (StreakRules.isAtRisk on the same ledger read: first miss set and streak above zero), longestStreak, routinesCompleted, stageNumber, stageName, xpToNextStageMessage, stageAvatarRes, outfitAsset, isOffline, isLoading, and hasLoaded. loadProfile checks connectivity first, then reads the profile, the reward ledger (current streak, longest streak, and total XP), the completed-session count, the companion evolution stage derived from total XP with the matching XP-to-next-stage message, and the equipped outfit's asset name for the avatar; a failure while online leaves the last loaded state in place. The init block observes connectivity pushes: going offline flips to the offline state immediately, and reconnecting while that state is showing triggers an automatic reload. updateDisplayName persists through UserProfileRepository and updates the local state at once so the change appears without a refetch. retry clears the offline state and reloads. getAvatarResForStage maps the five evolution stages to their expression drawables.
 
     - Type: AndroidViewModel (Kotlin)
 
@@ -2927,11 +2927,12 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<Fragment>>`
 
-      Role: The Profile tab root destination of main_graph. The header offers edit display name, settings, add friend, and trophy actions; the body shows the display name, email, the three lifetime stats, and the companion stage block with the Lottie avatar frozen on the equipped outfit's charged frame and a spinner while a new composition resolves. The fragment collects profileData to render all of it, reloads the profile and the pending-request count on every resume and on swipe refresh, and reaches into the activity's bottom navigation to set the Profile tab badge from that count. Loading shows a pulsing skeleton until the first successful load, refreshes keep the content visible under the swipe spinner, and the offline state replaces the content with a retry view that calls retry.
+      Role: The Profile tab root destination of main_graph. The header offers edit display name, settings, add friend, and trophy actions; the body shows the display name, email, the three lifetime stats, and the companion stage block with the Lottie avatar frozen on the equipped outfit's charged frame and a spinner while a new composition resolves. The fragment collects profileData to render all of it, reloads the profile and the pending-request count on every resume and on swipe refresh, and reaches into the activity's bottom navigation to set the Profile tab badge from that count. Loading shows a pulsing skeleton until the first successful load, refreshes keep the content visible under the swipe spinner, and the offline state replaces the content with a retry view that calls retry. The Current Streak stat carries an ⓘ and opens the Streak Rules sheet (StreakRulesSheet, Section 2.1), and shows a warning icon with "At risk" while profileData.streakAtRisk is true; both are read-only.
 
       Attributes:
 
       - `- viewModel: UserProfileViewModel`
+      - `- streakRulesSheet: BottomSheetDialog?`
 
       Methods:
 
@@ -3206,7 +3207,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - RoutineHomeFragment
 
-    - The Routine tab root. Renders one of several states driven by RoutineHomeViewModel: offline (a full-screen retry view), no routine (an empty state prompting setup), before window (activity cards, the streak count, a window hint showing when the routine opens, and an Edit Routine button), in window (activity cards and two half-width buttons side by side, Begin Routine and Quick Routine), resumable (activity cards and a Resume Routine button showing the step position), and completed (a celebration card with the streak). The activity cards are inflated directly into an equal-weight column, each showing the step number, label, duration, and description, with a long press opening ActivityInfoDialogFragment. Begin sets up the session in RoutineViewModel and navigates to RoutineStartFragment, exactly as before Quick existed. Quick Routine (FR-1.4) is offered only in the in-window state, so it is available any time inside the routine window. It first opens a confirmation bottom sheet: the title "Quick routine", "N activities ready to start", one row per activity in the saved order with its minutes (the usual display rule, for example 1.5, 3 and 10 min), the total duration (activity time only, rounded up, for example 15 min), the line "Plus a 15-second get-ready before each activity.", and Start and Cancel buttons. The rows and the total come from QuickRoutine (Section 1.2), the same function setupSession uses, so the sheet shows exactly the steps that will run. Cancel, or swiping the sheet away, starts nothing. Start calls setupSession with quick mode on and goes to RoutineStartFragment, the same start screen as Begin. Quick does not edit the saved routine, so the routine window and the wind-down alarm do not move. Resume calls confirmResume() before navigating; Edit enters the routine edit flow from Section 1.2. The Resume button's step comes from RoutineViewModel.resumeStepForHome(), which applies FR-2.2's return rule to the current time away (the cached step under 5 minutes, otherwise Step 1), so the button never offers a mid-sequence resume it will not honour. FR-2.2: when a routine ended without a resume dialog, a dismissible banner above the cards explains why: "Your last routine ended because you were away for over an hour. You can start fresh next time." after 60 minutes away, or "Your last routine ended because it ran past the 60-minute limit. You can start fresh next time." after 60 minutes of in-session use. It reads RoutineViewModel.endedNotice and stays until the user taps its close button or a new routine starts; it is held in memory, so a process death before the user opens the Routine tab drops it. The state refreshes on every resume, and the offline state is pushed live when connectivity drops.
+    - The Routine tab root. Renders one of several states driven by RoutineHomeViewModel: offline (a full-screen retry view), no routine (an empty state prompting setup), before window (activity cards, the streak count, a window hint showing when the routine opens, and an Edit Routine button), in window (activity cards and two half-width buttons side by side, Begin Routine and Quick Routine), resumable (activity cards and a Resume Routine button showing the step position), and completed (a celebration card with the streak). Streak badge (P7, SRS UC-2.1.3): the "N day streak" badge carries an ⓘ, and tapping it opens the Streak Rules sheet (StreakRulesSheet); closing the sheet leaves the home as it was. While the first miss is set and the streak is above zero, the badge also shows a warning icon and "At risk". The flag comes from the same ledger read as the streak, and the badge's touch area is 48dp tall even though the pill is slimmer. The activity cards are inflated directly into an equal-weight column, each showing the step number, label, duration, and description, with a long press opening ActivityInfoDialogFragment. Begin sets up the session in RoutineViewModel and navigates to RoutineStartFragment, exactly as before Quick existed. Quick Routine (FR-1.4) is offered only in the in-window state, so it is available any time inside the routine window. It first opens a confirmation bottom sheet: the title "Quick routine", "N activities ready to start", one row per activity in the saved order with its minutes (the usual display rule, for example 1.5, 3 and 10 min), the total duration (activity time only, rounded up, for example 15 min), the line "Plus a 15-second get-ready before each activity.", and Start and Cancel buttons. The rows and the total come from QuickRoutine (Section 1.2), the same function setupSession uses, so the sheet shows exactly the steps that will run. Cancel, or swiping the sheet away, starts nothing. Start calls setupSession with quick mode on and goes to RoutineStartFragment, the same start screen as Begin. Quick does not edit the saved routine, so the routine window and the wind-down alarm do not move. Resume calls confirmResume() before navigating; Edit enters the routine edit flow from Section 1.2. The Resume button's step comes from RoutineViewModel.resumeStepForHome(), which applies FR-2.2's return rule to the current time away (the cached step under 5 minutes, otherwise Step 1), so the button never offers a mid-sequence resume it will not honour. FR-2.2: when a routine ended without a resume dialog, a dismissible banner above the cards explains why: "Your last routine ended because you were away for over an hour. You can start fresh next time." after 60 minutes away, or "Your last routine ended because it ran past the 60-minute limit. You can start fresh next time." after 60 minutes of in-session use. It reads RoutineViewModel.endedNotice and stays until the user taps its close button or a new routine starts; it is held in memory, so a process death before the user opens the Routine tab drops it. The state refreshes on every resume, and the offline state is pushed live when connectivity drops.
 
     - Type: Fragment (Kotlin)
 
@@ -3267,9 +3268,21 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - RoutineCompletionOverlayFragment
 
-    - A full-screen overlay shown when the last activity completes. Displays the Dream Tokens earned and the new streak from the ViewModel's reward result. The back button is blocked, and after 4 seconds it auto-navigates to CompanionFragment.
+    - A full-screen overlay shown when the last activity completes. Displays the Dream Tokens earned and the new streak from the ViewModel's reward result (its newStreak, the streak the completion actually wrote). The back button is blocked, and after 4 seconds it auto-navigates to CompanionFragment. The streak row carries an ⓘ that opens the Streak Rules sheet (P7); the 4-second auto-close pauses while the sheet is open and starts again in full when it closes. "Learn more" leaves for the help article, and back from there returns to the overlay, which starts its 4 seconds again. No at-risk indicator appears here: the completion that opened the overlay has just cleared the first miss.
 
     - Type: Fragment (Kotlin)
+
+  - StreakRules
+
+    - P7 (SRS UC-2.1.3). Pure, read-only helpers behind the Streak Rules sheet and the at-risk indicator. isAtRisk is true when the first miss is set and the streak is above zero; the zero check matters because a second consecutive miss (and the 14-day reset) leaves the flag set with the streak at zero, and the indicator must clear then. The sheet's four lines, in SRS order: "Miss a night and your streak is safe, but it's marked at risk." · "Miss the next night too and it resets to 0." · "A night you started but didn't finish neither warns nor resets while it's still being checked." · "Longer streaks earn more Dream Tokens: ×1.25 at 3 nights, ×1.5 at 7, ×2 at 14." The reset value comes from running applyMissPenalty twice and the multiplier tiers from calling getMultiplier for each streak length, so the text cannot drift from the rule. It takes no repository and writes nothing; the rule itself stays in RewardCalculationUseCase, unchanged.
+
+    - Type: Utility object (Kotlin)
+
+  - StreakRulesSheet
+
+    - P7 (SRS UC-2.1.3). The shared Streak Rules bottom sheet, styled like the Quick Routine sheet, opened from the ⓘ on the routine home, the completion overlay, and the Profile. It shows the title "How your streak works", the four lines from StreakRules as numbered rows, a "Learn more in the Help Center ›" link, and Got it. The link opens the help center's "How do streaks work?" article (helpArticleFragment with articleId "streaks", the Streaks & Rewards category), and back returns to the screen the sheet was opened from. Got it, a swipe down, or back closes the sheet and leaves the screen as it was. Opening it reads nothing from the database and writes nothing to reward_ledger.
+
+    - Type: Singleton object (Kotlin), BottomSheetDialog
 
   - ResumeRoutineDialogFragment
 
@@ -3312,7 +3325,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
   - RoutineHomeViewModel
 
-    - An AndroidViewModel driving the home screen's sealed RoutineHomeState (Loading, Offline, NoRoutine, BeforeWindow, InWindow, Resumable, Completed, Error). loadHomeState checks connectivity first, then reads the profile's target bedtime and the active routine (a missing routine is NoRoutine); a locally cached session short-circuits to Resumable with the cached step index (when the cached session is a Quick Routine, its activity list and total are the shortened ones from QuickRoutine, so the home screen shows what the resume will run, FR-1.4); completion for tonight wins over window logic and yields Completed; otherwise the window is evaluated to pick InWindow or BeforeWindow, both carrying the activity list, total duration, formatted bedtime and routine start time (bedtime minus duration), and the current streak. The routine window opens at target bedtime minus the routine duration and closes 60 minutes after bedtime, handling windows that cross midnight. Connectivity pushes Offline immediately and auto-retries on reconnect; errors surface through AuthErrorMapper.
+    - An AndroidViewModel driving the home screen's sealed RoutineHomeState (Loading, Offline, NoRoutine, BeforeWindow, InWindow, Resumable, Completed, Error). loadHomeState checks connectivity first, then reads the profile's target bedtime and the active routine (a missing routine is NoRoutine); a locally cached session short-circuits to Resumable with the cached step index (when the cached session is a Quick Routine, its activity list and total are the shortened ones from QuickRoutine, so the home screen shows what the resume will run, FR-1.4); completion for tonight wins over window logic and yields Completed; otherwise the window is evaluated to pick InWindow or BeforeWindow, both carrying the activity list, total duration, formatted bedtime and routine start time (bedtime minus duration), and the current streak. Every state that carries the streak also carries streakAtRisk (P7), worked out by StreakRules.isAtRisk from the same ledger read, with no extra request. The routine window opens at target bedtime minus the routine duration and closes 60 minutes after bedtime, handling windows that cross midnight. Connectivity pushes Offline immediately and auto-retries on reconnect; errors surface through AuthErrorMapper.
 
     - Type: AndroidViewModel (Kotlin)
 
@@ -3451,12 +3464,13 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<Fragment>>`
 
-      Role: The Routine tab root. Collects RoutineHomeState to render the screen: offline (a full-screen retry view), no routine (an empty state prompting setup), before window (activity cards, the streak, a window hint, and an Edit Routine button), in window (cards and a Begin Routine button), resumable (cards and a Resume Routine button showing the step position), and completed (a celebration card with the streak), with loading and error as intermediates. Cards inflate into an equal-weight column with long press opening ActivityInfoDialogFragment; Begin seeds setupSession and navigates to the start screen, Resume calls confirmResume first, and Edit enters the routine edit flow of Section 1.2. The state refreshes on every resume and the offline placeholder's retry calls retry().
+      Role: The Routine tab root. Collects RoutineHomeState to render the screen: offline (a full-screen retry view), no routine (an empty state prompting setup), before window (activity cards, the streak, a window hint, and an Edit Routine button), in window (cards and a Begin Routine button), resumable (cards and a Resume Routine button showing the step position), and completed (a celebration card with the streak), with loading and error as intermediates. Cards inflate into an equal-weight column with long press opening ActivityInfoDialogFragment; Begin seeds setupSession and navigates to the start screen, Resume calls confirmResume first, and Edit enters the routine edit flow of Section 1.2. The state refreshes on every resume and the offline placeholder's retry calls retry(). The streak badge carries an ⓘ and opens the Streak Rules sheet (StreakRulesSheet), and renderStreak shows a warning icon with "At risk" while the state's streakAtRisk is true (P7); both are read-only.
 
       Attributes:
 
       - `- homeViewModel: RoutineHomeViewModel`
       - `- routineViewModel: RoutineViewModel`
+      - `- streakRulesSheet: BottomSheetDialog?`
 
       Methods:
 
@@ -3466,6 +3480,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `- renderState(state: RoutineHomeState)`
       - `- renderCards(activities: List<Activity>)`
       - `- showQuickSheet(state: RoutineHomeState.InWindow)`
+      - `- renderStreak(streak: Int, atRisk: Boolean)`
       - `- setupRetryButton()`
       - `- navigateToEditRoutine()`
 
@@ -3637,11 +3652,12 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<Fragment>>`
 
-      Role: A full-screen overlay shown when the last activity completes. Collects rewardResult to display the Dream Tokens earned and the new streak, blocks the back button, and after 4 seconds calls reset() and auto-navigates to the Companion tab.
+      Role: A full-screen overlay shown when the last activity completes. Collects rewardResult to display the Dream Tokens earned and the new streak (the result's newStreak, the streak the completion wrote), blocks the back button, and after 4 seconds calls reset() and auto-navigates to the Companion tab. P7: the streak row's ⓘ calls openStreakRules, which pauses the 4-second timer while the Streak Rules sheet is open and restarts it in full when the sheet closes. There is no at-risk indicator here, because the completion has just cleared the first miss.
 
       Attributes:
 
       - `- routineViewModel: RoutineViewModel`
+      - `- streakRulesSheet: BottomSheetDialog?`
 
       Methods:
 
@@ -3650,7 +3666,32 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
       - `- blockBackButton()`
       - `- observeRewardResult()`
       - `- populateRewards(result: RewardResult)`
+      - `- openStreakRules()`
       - `- scheduleAutoDismiss()`
+
+    - StreakRules
+
+      Stereotype: `<<object>>`
+
+      Role: P7 (SRS UC-2.1.3). Pure, read-only helpers for the Streak Rules sheet and the at-risk indicator. isAtRisk is the first miss AND a streak above zero. ruleLines builds the sheet's four lines in SRS order, taking the reset value from applyMissPenalty and the multiplier tiers from getMultiplier, so the words follow the rule code. No repository, no writes.
+
+      Methods:
+
+      - `+ isAtRisk(ledger: RewardLedger?): Boolean`
+      - `+ isAtRisk(hasFirstMiss: Boolean, currentStreak: Int): Boolean`
+      - `+ multiplierTiers(): List<MultiplierTier>`
+      - `+ resetValue(): Int`
+      - `+ ruleLines(): List<String>`
+
+    - StreakRulesSheet
+
+      Stereotype: `<<object>>`
+
+      Role: P7 (SRS UC-2.1.3). Opens the shared Streak Rules bottom sheet over the calling fragment: the title, the StreakRules lines, a "Learn more" link to the help center's streaks article (helpArticleFragment, articleId "streaks"), and Got it. onClosed runs when the user closes it and stays on the same screen; the completion overlay uses it to restart its 4-second auto-close. Reads and writes nothing.
+
+      Methods:
+
+      - `+ show(fragment: Fragment, onClosed: () -> Unit): BottomSheetDialog`
 
     - ResumeRoutineDialogFragment
 
@@ -3774,7 +3815,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<ViewModel>>`
 
-      Role: An AndroidViewModel driving the home screen's sealed RoutineHomeState. loadHomeState gates on NetworkObserver.checkNow, then reads the profile's target bedtime and the active routine (a missing routine is NoRoutine), parse and hydrating its activity sequence; a locally cached session short-circuits to Resumable with the cached step index, and completion for tonight wins over window logic and yields Completed. Otherwise RoutineWindowProvider picks InWindow or BeforeWindow, both carrying the activity list, total duration, formatted bedtime and routine start time (bedtime minus duration), and the current streak. The window opens at bedtime minus duration and closes 60 minutes after bedtime, handling windows that cross midnight. observeConnectivity collects ConnectivityMonitor.isOnline, so a disconnect flips to Offline immediately and a reconnect while the placeholder shows retries automatically.
+      Role: An AndroidViewModel driving the home screen's sealed RoutineHomeState. loadHomeState gates on NetworkObserver.checkNow, then reads the profile's target bedtime and the active routine (a missing routine is NoRoutine), parse and hydrating its activity sequence; a locally cached session short-circuits to Resumable with the cached step index, and completion for tonight wins over window logic and yields Completed. Otherwise RoutineWindowProvider picks InWindow or BeforeWindow, both carrying the activity list, total duration, formatted bedtime and routine start time (bedtime minus duration), and the current streak; every state with the streak also carries streakAtRisk (P7), from StreakRules.isAtRisk on the same ledger read. The window opens at bedtime minus duration and closes 60 minutes after bedtime, handling windows that cross midnight. observeConnectivity collects ConnectivityMonitor.isOnline, so a disconnect flips to Offline immediately and a reconnect while the placeholder shows retries automatically.
 
       Attributes:
 
@@ -3797,7 +3838,7 @@ There is one connector style: a plain arrow with a filled arrowhead at the recei
 
       Stereotype: `<<sealed class>>`
 
-      Members: Loading, Offline, NoRoutine, BeforeWindow(activities, totalDurationMinutes, targetBedtime, routineStartTime, currentStreak), InWindow(activities, totalDurationMinutes, targetBedtime, routineStartTime, currentStreak), Resumable(activities, totalDurationMinutes, currentStreak, resumeStepIndex), Completed(currentStreak), Error(message).
+      Members: Loading, Offline, NoRoutine, BeforeWindow(activities, totalDurationMinutes, targetBedtime, routineStartTime, currentStreak, streakAtRisk), InWindow(activities, totalDurationMinutes, targetBedtime, routineStartTime, currentStreak, streakAtRisk), Resumable(activities, totalDurationMinutes, currentStreak, resumeStepIndex, streakAtRisk), Completed(currentStreak, streakAtRisk), Error(message). streakAtRisk (P7) is StreakRules.isAtRisk on the same ledger read as currentStreak.
 
     - RewardCalculationUseCase
 

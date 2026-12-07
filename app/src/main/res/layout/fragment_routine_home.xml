@@ -52,13 +52,18 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/tv_routine_subtitle" />
 
-    <!-- Streak Badge -->
+    <!-- Streak Badge. P7: the whole badge opens the Streak Rules sheet (ⓘ at
+         its end); "At risk" shows while the first miss is set and the streak
+         is above zero. -->
     <LinearLayout
         android:id="@+id/ll_streak_badge"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginEnd="24dp"
         android:background="@drawable/bg_timer_card"
+        android:clickable="true"
+        android:focusable="true"
+        android:foreground="?attr/selectableItemBackground"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="12dp"
@@ -85,6 +90,38 @@
             android:textStyle="bold"
             android:fontFamily="@font/poppinsbold"
             tools:text="0 day streak" />
+
+        <!-- P7: at-risk indicator -->
+        <ImageView
+            android:id="@+id/iv_streak_at_risk"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_marginStart="6dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_streak_at_risk"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
+        <TextView
+            android:id="@+id/tv_streak_at_risk"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="3dp"
+            android:fontFamily="@font/poppinsbold"
+            android:importantForAccessibility="no"
+            android:text="@string/streak_at_risk_label"
+            android:textColor="#FF6B2C"
+            android:textSize="11sp"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
+        <!-- P7: info control, opens the Streak Rules sheet -->
+        <ImageView
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_marginStart="6dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_info_circle" />
 
     </LinearLayout>
 

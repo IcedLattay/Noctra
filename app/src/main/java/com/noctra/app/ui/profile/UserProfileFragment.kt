@@ -15,6 +15,9 @@ import kotlinx.coroutines.launch
 import androidx.navigation.fragment.findNavController
 import com.noctra.app.data.repository.FriendshipRepository
 import com.noctra.app.utils.UserSession
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.noctra.app.ui.streak.StreakRules
+import com.noctra.app.ui.streak.StreakRulesSheet
 
 class UserProfileFragment : Fragment(R.layout.fragment_user_profile) {
 
@@ -26,6 +29,9 @@ class UserProfileFragment : Fragment(R.layout.fragment_user_profile) {
         val displayName = view.findViewById<TextView>(R.id.text_display_name)
         val email = view.findViewById<TextView>(R.id.text_email)
         val currentStreak = view.findViewById<TextView>(R.id.stat_current_streak)
+        val currentStreakColumn = view.findViewById<View>(R.id.ll_current_streak)
+        val streakAtRiskIcon = view.findViewById<View>(R.id.iv_streak_at_risk)
+        val streakAtRiskLabel = view.findViewById<View>(R.id.tv_streak_at_risk)
         val longestStreak = view.findViewById<TextView>(R.id.stat_longest_streak)
         val routinesCompleted = view.findViewById<TextView>(R.id.stat_routines_completed)
         val stageLabel = view.findViewById<TextView>(R.id.status_stage_label)
@@ -92,6 +98,15 @@ class UserProfileFragment : Fragment(R.layout.fragment_user_profile) {
                 displayName.text = state.displayName
                 email.text = state.email ?: "(demo mode)"
                 currentStreak.text = state.currentStreak.toString()
+                // P7 (SRS UC-1.5.1): at-risk indicator next to the streak.
+                val riskVisibility = if (state.streakAtRisk) View.VISIBLE else View.GONE
+                streakAtRiskIcon.visibility = riskVisibility
+                streakAtRiskLabel.visibility = riskVisibility
+                val risk = if (state.streakAtRisk) {
+                    ". " + getString(R.string.streak_at_risk_cd, StreakRules.resetValue())
+                } else ""
+                currentStreakColumn.contentDescription =
+                    "Current streak, ${state.currentStreak}$risk. " + getString(R.string.streak_rules_info_cd)
                 longestStreak.text = state.longestStreak.toString()
                 routinesCompleted.text = state.routinesCompleted.toString()
                 stageLabel.text = state.stageName
@@ -147,6 +162,13 @@ class UserProfileFragment : Fragment(R.layout.fragment_user_profile) {
             findNavController().navigate(R.id.action_profile_to_leaderboard)
         }
 
+        // P7 (SRS UC-1.5.1 / UC-2.1.3): Current Streak opens the Streak Rules
+        // sheet. Read-only — closing it leaves the Profile as it was.
+        currentStreakColumn.setOnClickListener {
+            if (streakRulesSheet?.isShowing == true) return@setOnClickListener
+            streakRulesSheet = StreakRulesSheet.show(this)
+        }
+
         viewModel.loadProfile(requireContext())
 
         // Load pending request count for badge
@@ -187,6 +209,15 @@ class UserProfileFragment : Fragment(R.layout.fragment_user_profile) {
         super.onResume()
         viewModel.loadProfile(requireContext())
         loadPendingRequestCount()
+    }
+
+    // P7: the Streak Rules sheet, if open.
+    private var streakRulesSheet: BottomSheetDialog? = null
+
+    override fun onDestroyView() {
+        streakRulesSheet?.dismiss()
+        streakRulesSheet = null
+        super.onDestroyView()
     }
 
     private fun setupRetryButton(view: View) {

@@ -1,7 +1,9 @@
 package com.noctra.app.ui.routine.home
 
+import android.graphics.Rect
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.TouchDelegate
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -21,6 +23,8 @@ import com.noctra.app.R
 import com.noctra.app.domain.routine.ActivityDurationOptions
 import com.noctra.app.domain.routine.QuickRoutine
 import com.noctra.app.ui.routine.RoutineViewModel
+import com.noctra.app.ui.streak.StreakRules
+import com.noctra.app.ui.streak.StreakRulesSheet
 import kotlinx.coroutines.launch
 
 /**
@@ -49,6 +53,9 @@ class RoutineHomeFragment : Fragment() {
     private lateinit var tvSubtitle: TextView
     private lateinit var tvWindowHint: TextView
     private lateinit var tvStreakCount: TextView
+    private lateinit var streakBadge: View
+    private lateinit var ivStreakAtRisk: View
+    private lateinit var tvStreakAtRisk: View
     private lateinit var cardsContainer: LinearLayout
     private lateinit var btnBeginRoutine: Button
     private lateinit var btnQuickRoutine: Button
@@ -88,6 +95,9 @@ class RoutineHomeFragment : Fragment() {
         tvSubtitle        = view.findViewById(R.id.tv_routine_subtitle)
         tvWindowHint      = view.findViewById(R.id.tv_window_hint)
         tvStreakCount     = view.findViewById(R.id.tv_streak_count)
+        streakBadge       = view.findViewById(R.id.ll_streak_badge)
+        ivStreakAtRisk    = view.findViewById(R.id.iv_streak_at_risk)
+        tvStreakAtRisk    = view.findViewById(R.id.tv_streak_at_risk)
         cardsContainer  = view.findViewById(R.id.cards_container)
         btnBeginRoutine   = view.findViewById(R.id.btn_begin_routine)
         btnQuickRoutine   = view.findViewById(R.id.btn_quick_routine)
@@ -103,6 +113,48 @@ class RoutineHomeFragment : Fragment() {
         view?.findViewById<View>(R.id.btn_dismiss_ended_notice)?.setOnClickListener {
             routineViewModel.clearEndedNotice()
         }
+
+        // P7 (SRS UC-2.1.3): the streak badge opens the Streak Rules sheet.
+        // Read-only — closing it leaves the home exactly as it was.
+        streakBadge.setOnClickListener {
+            if (streakRulesSheet?.isShowing == true) return@setOnClickListener
+            streakRulesSheet = StreakRulesSheet.show(this)
+        }
+        // The badge is a slim pill (~28dp); grow its touch area to 48dp tall
+        // without changing how it looks. Re-done on every layout, since the
+        // badge widens when "At risk" appears.
+        streakBadge.addOnLayoutChangeListener { badge, _, _, _, _, _, _, _, _ ->
+            val parent = badge.parent as? View ?: return@addOnLayoutChangeListener
+            val hit = Rect()
+            badge.getHitRect(hit)
+            val minPx = (48 * badge.resources.displayMetrics.density).toInt()
+            val grow = ((minPx - hit.height()) / 2).coerceAtLeast(0)
+            hit.top -= grow
+            hit.bottom += grow
+            parent.touchDelegate = TouchDelegate(hit, badge)
+        }
+    }
+
+    // ─── Streak (P7) ─────────────────────────────────────────────────────────
+
+    private var streakRulesSheet: BottomSheetDialog? = null
+
+    /**
+     * The streak badge: the number, plus the at-risk indicator while the first
+     * miss is set and the streak is above zero (StreakRules.isAtRisk, decided
+     * in the ViewModel from the ledger it already read).
+     */
+    private fun renderStreak(streak: Int, atRisk: Boolean) {
+        val base = "$streak day streak"
+        tvStreakCount.text = base
+        val riskVisibility = if (atRisk) View.VISIBLE else View.GONE
+        ivStreakAtRisk.visibility = riskVisibility
+        tvStreakAtRisk.visibility = riskVisibility
+        val risk = if (atRisk) {
+            ". " + getString(R.string.streak_at_risk_cd, StreakRules.resetValue())
+        } else ""
+        streakBadge.contentDescription =
+            "$base$risk. " + getString(R.string.streak_rules_info_cd)
     }
 
     // ─── State Observation ───────────────────────────────────────────────────
@@ -188,7 +240,7 @@ class RoutineHomeFragment : Fragment() {
 
             is RoutineHomeViewModel.RoutineHomeState.BeforeWindow -> {
                 tvSubtitle.text = "${state.activities.size} activities • ${state.totalDurationMinutes} minutes total"
-                tvStreakCount.text = "${state.currentStreak} day streak"
+                renderStreak(state.currentStreak, state.streakAtRisk)
                 tvWindowHint.text = "Routine opens at ${state.routineStartTime}"
                 tvWindowHint.visibility = View.VISIBLE
 
@@ -203,7 +255,7 @@ class RoutineHomeFragment : Fragment() {
 
             is RoutineHomeViewModel.RoutineHomeState.InWindow -> {
                 tvSubtitle.text = "${state.activities.size} activities • ${state.totalDurationMinutes} minutes total"
-                tvStreakCount.text = "${state.currentStreak} day streak"
+                renderStreak(state.currentStreak, state.streakAtRisk)
 
                 renderCards(state.activities)
                 cardsContainer.visibility = View.VISIBLE
@@ -233,7 +285,7 @@ class RoutineHomeFragment : Fragment() {
                 // user who dismissed that dialog with "Not Now" and only
                 // later navigates to the Routine tab.
                 tvSubtitle.text = "${state.activities.size} activities • ${state.totalDurationMinutes} minutes total"
-                tvStreakCount.text = "${state.currentStreak} day streak"
+                renderStreak(state.currentStreak, state.streakAtRisk)
 
                 renderCards(state.activities)
                 cardsContainer.visibility = View.VISIBLE
@@ -258,7 +310,7 @@ class RoutineHomeFragment : Fragment() {
 
             is RoutineHomeViewModel.RoutineHomeState.Completed -> {
                 tvSubtitle.text = "All done for tonight"
-                tvStreakCount.text = "${state.currentStreak} day streak"
+                renderStreak(state.currentStreak, state.streakAtRisk)
                 layoutCompleted.visibility = View.VISIBLE
             }
 
@@ -393,6 +445,8 @@ class RoutineHomeFragment : Fragment() {
     override fun onDestroyView() {
         quickSheet?.dismiss()
         quickSheet = null
+        streakRulesSheet?.dismiss()
+        streakRulesSheet = null
         super.onDestroyView()
     }
 

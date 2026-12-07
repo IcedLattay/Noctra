@@ -165,12 +165,20 @@
             android:weightSum="3"
             app:layout_constraintTop_toBottomOf="@id/text_email">
 
-            <!-- Current Streak -->
+            <!-- Current Streak. P7 (SRS UC-1.5.1): the column opens the Streak
+                 Rules sheet (ⓘ after the number); the warning icon and
+                 "At risk" show while the first miss is set and the streak is
+                 above zero. -->
             <LinearLayout
+                android:id="@+id/ll_current_streak"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center_horizontal"
+                android:minHeight="48dp"
                 android:orientation="vertical">
 
                 <LinearLayout
@@ -194,15 +202,48 @@
                         android:textSize="22sp"
                         android:textStyle="bold"
                         tools:text="0" />
+
+                    <!-- P7: at-risk indicator -->
+                    <ImageView
+                        android:id="@+id/iv_streak_at_risk"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:layout_marginStart="4dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_streak_at_risk"
+                        android:visibility="gone"
+                        tools:visibility="visible" />
+
+                    <!-- P7: info control, opens the Streak Rules sheet -->
+                    <ImageView
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_marginStart="4dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_info_circle" />
                 </LinearLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:importantForAccessibility="no"
                     android:text="Current Streak"
                     android:textColor="@color/noctra_text_muted"
                     android:textSize="12sp" />
+
+                <!-- P7: at-risk label -->
+                <TextView
+                    android:id="@+id/tv_streak_at_risk"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/poppinsbold"
+                    android:importantForAccessibility="no"
+                    android:text="@string/streak_at_risk_label"
+                    android:textColor="#FF6B2C"
+                    android:textSize="11sp"
+                    android:visibility="gone"
+                    tools:visibility="visible" />
             </LinearLayout>
 
             <!-- Longest Streak -->
