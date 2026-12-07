@@ -1,6 +1,7 @@
 package com.noctra.app.domain.usecase
 
 import com.noctra.app.data.model.RewardLedger
+import com.noctra.app.data.model.RoutineSession
 import com.noctra.app.data.repository.RewardLedgerRepository
 import com.noctra.app.data.repository.RoutineSessionRepository
 import com.noctra.app.utils.RoutineWindowProvider
@@ -70,6 +71,36 @@ class RewardCalculationUseCase(
                 gapNightsAllPending -> currentStreak + 1
                 else -> 1
             }
+        }
+
+        /**
+         * The uncredited nights strictly between the last credited night and
+         * tonight, as (first, last) inclusive — or null when there are none
+         * (no anchor, consecutive night, same-night re-run, or an older night
+         * resolving late). A single night in between is first == last and
+         * still counts as a gap. Pinned by unit test.
+         */
+        internal fun gapRange(lastSessionDate: LocalDate?, nightDate: LocalDate): Pair<LocalDate, LocalDate>? {
+            if (lastSessionDate == null) return null
+            val firstGap = lastSessionDate.plusDays(1)
+            val lastGap = nightDate.minusDays(1)
+            if (firstGap.isAfter(lastGap)) return null // no nights in between
+            return firstGap to lastGap
+        }
+
+        /**
+         * True when every night in [firstGap]..[lastGap] has a session row
+         * and every row is still PENDING. A missed, completed-but-uncredited
+         * or rowless night is a genuine break. Pure; pinned by unit test.
+         */
+        internal fun allGapNightsPending(
+            firstGap: LocalDate,
+            lastGap: LocalDate,
+            gap: List<RoutineSession>
+        ): Boolean {
+            val expectedNights = ChronoUnit.DAYS.between(firstGap, lastGap).toInt() + 1
+            return gap.size == expectedNights &&
+                gap.all { it.status.equals("PENDING", ignoreCase = true) }
         }
 
         /**
@@ -215,17 +246,12 @@ class RewardCalculationUseCase(
         lastSessionDate: LocalDate?,
         nightDate: LocalDate
     ): Boolean {
-        if (lastSessionDate == null) return false
-        val firstGap = lastSessionDate.plusDays(1)
-        val lastGap = nightDate.minusDays(1)
-        if (!firstGap.isBefore(lastGap)) return false // no nights in between
+        val (firstGap, lastGap) = gapRange(lastSessionDate, nightDate) ?: return false
         val repo = routineSessionRepository ?: return false
         val gap = runCatching {
             repo.getSessionsInRange(userId, firstGap.toString(), lastGap.toString())
         }.getOrNull() ?: return false
-        val expectedNights = ChronoUnit.DAYS.between(firstGap, lastGap).toInt() + 1
-        return gap.size == expectedNights &&
-            gap.all { it.status.equals("PENDING", ignoreCase = true) }
+        return allGapNightsPending(firstGap, lastGap, gap)
     }
 
     fun getMultiplier(streak: Int): Double {
