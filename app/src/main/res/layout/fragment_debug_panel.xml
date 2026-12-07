@@ -123,7 +123,7 @@
                         android:text="Simulate Missed Night" />
                     <TextView
                         style="@style/DebugDescription"
-                        android:text="Records a missed routine session for the previous night, resets the streak to zero, and queues the missed routine in-app warning message." />
+                        android:text="Records a missed routine session for last night and applies the real missed-night rule: the first miss keeps the streak with a warning; a second miss in a row resets it to 0. Only works when last night's window has closed and last night has no session row yet." />
 
                     <View style="@style/DebugDivider" />
 

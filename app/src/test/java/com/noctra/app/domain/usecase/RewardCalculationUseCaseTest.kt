@@ -1,7 +1,10 @@
 package com.noctra.app.domain.usecase
 
 import com.noctra.app.data.model.RewardLedger
+import com.noctra.app.data.model.RoutineSession
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -74,6 +77,92 @@ class RewardCalculationUseCaseTest {
     @Test
     fun `a gap that is not in flight still resets`() {
         assertEquals(1, RewardCalculationUseCase.computeNewStreak(4, oct15, oct17, gapNightsAllPending = false))
+    }
+
+    // ── gap detection: gapRange + allGapNightsPending ────────────────────
+    // A single night in the gap (first == last) used to be treated as "no
+    // nights in between", so one PENDING night reset the streak to 1. These
+    // run the full path: gapRange → allGapNightsPending → computeNewStreak.
+
+    private val oct18: LocalDate = LocalDate.of(2026, 10, 18)
+
+    private fun session(date: LocalDate, status: String) = RoutineSession(
+        id = "s-$date",
+        userId = "test-user",
+        sessionDate = date.toString(),
+        startTimestamp = "${date}T21:00:00+00:00",
+        status = status
+    )
+
+    /** Mirrors the private gapNightsAllPending wrapper, with the rows supplied. */
+    private fun streakWithGap(
+        current: Int,
+        last: LocalDate?,
+        night: LocalDate,
+        gapRows: List<RoutineSession>
+    ): Int {
+        val range = RewardCalculationUseCase.gapRange(last, night)
+        val allPending = range != null &&
+            RewardCalculationUseCase.allGapNightsPending(range.first, range.second, gapRows)
+        return RewardCalculationUseCase.computeNewStreak(current, last, night, allPending)
+    }
+
+    @Test
+    fun `one pending night between two completed nights continues the streak`() {
+        assertEquals(oct16 to oct16, RewardCalculationUseCase.gapRange(oct15, oct17))
+        assertTrue(RewardCalculationUseCase.allGapNightsPending(oct16, oct16, listOf(session(oct16, "PENDING"))))
+        assertEquals(3, streakWithGap(2, oct15, oct17, listOf(session(oct16, "PENDING"))))
+    }
+
+    @Test
+    fun `one missed night in the gap is not suspended`() {
+        assertFalse(RewardCalculationUseCase.allGapNightsPending(oct16, oct16, listOf(session(oct16, "MISSED"))))
+        assertEquals(1, streakWithGap(2, oct15, oct17, listOf(session(oct16, "MISSED"))))
+    }
+
+    @Test
+    fun `one completed-but-uncredited night in the gap is not suspended`() {
+        assertFalse(RewardCalculationUseCase.allGapNightsPending(oct16, oct16, listOf(session(oct16, "COMPLETED"))))
+        assertEquals(1, streakWithGap(2, oct15, oct17, listOf(session(oct16, "COMPLETED"))))
+    }
+
+    @Test
+    fun `one rowless night in the gap is not suspended`() {
+        assertFalse(RewardCalculationUseCase.allGapNightsPending(oct16, oct16, emptyList()))
+        assertEquals(1, streakWithGap(2, oct15, oct17, emptyList()))
+    }
+
+    @Test
+    fun `consecutive nights have no gap and still chain`() {
+        assertNull(RewardCalculationUseCase.gapRange(oct16, oct17))
+        assertEquals(3, streakWithGap(2, oct16, oct17, emptyList()))
+    }
+
+    @Test
+    fun `same night re-run has no gap and stays unchanged`() {
+        assertNull(RewardCalculationUseCase.gapRange(oct16, oct16))
+        assertEquals(3, streakWithGap(3, oct16, oct16, emptyList()))
+    }
+
+    @Test
+    fun `no anchor has no gap and starts at one`() {
+        assertNull(RewardCalculationUseCase.gapRange(null, oct16))
+        assertEquals(1, streakWithGap(0, null, oct16, emptyList()))
+    }
+
+    @Test
+    fun `two pending nights in the gap continue the streak`() {
+        val rows = listOf(session(oct16, "PENDING"), session(oct17, "PENDING"))
+        assertEquals(oct16 to oct17, RewardCalculationUseCase.gapRange(oct15, oct18))
+        assertTrue(RewardCalculationUseCase.allGapNightsPending(oct16, oct17, rows))
+        assertEquals(3, streakWithGap(2, oct15, oct18, rows))
+    }
+
+    @Test
+    fun `two nights in the gap with one not pending reset`() {
+        val rows = listOf(session(oct16, "PENDING"), session(oct17, "MISSED"))
+        assertFalse(RewardCalculationUseCase.allGapNightsPending(oct16, oct17, rows))
+        assertEquals(1, streakWithGap(2, oct15, oct18, rows))
     }
 
     // ── applyMissPenalty: shared by the audit AND the morning checker ────
