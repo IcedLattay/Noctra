@@ -31,7 +31,7 @@ Noctra guides users through a personalized wind-down routine every night, reward
 
 | | |
 |---|---|
-| **Latest release** | [GitHub Releases](https://github.com/IcedLattay/Noctra/releases/latest) (current version: 1.2.8) |
+| **Latest release** | [GitHub Releases](https://github.com/IcedLattay/Noctra/releases/latest) (current version: 1.2.9) |
 | **Download page** | [icedlattay.github.io/Noctra](https://icedlattay.github.io/Noctra/) |
 | **Demo account and device setup** | See *Noctra – Access Instructions and Device Setup Guide* in the team's Google Drive (`02_Software_and_Deployment`) |
 
@@ -53,15 +53,16 @@ To install, open the APK on an Android phone. If Android blocks it, allow **Inst
 ### Companion and gamification
 - **Shleepy the sheep:** evolves through stages as the user earns Growth Points (XP).
 - **Rewards:** each completed routine earns 100 Dream Tokens times a streak multiplier (×1.25 from 3 nights, ×1.5 from 7, ×2 from 14). Growth Points (XP) are awarded the next morning based on the sleep quality score (Good +160, Moderate +80, Poor −100, never below zero); the routine itself pays no XP.
-- **Streak rules:** the first missed night keeps the streak with a warning; a second missed night in a row resets it to 0.
+- **Streak rules:** the first missed night keeps the streak with a warning, and the streak is marked **At risk**; a second missed night in a row resets it to 0. A night that is still pending (started but not yet judged) neither warns nor resets.
+- **Streak Rules sheet:** an ⓘ next to the streak on the Routines tab, the completion screen and the Profile opens a short "How your streak works" sheet, with a link to the help center.
 - **Shop and outfits:** Dream Tokens buy outfits for Shleepy.
 
 ### Sleep monitoring and analytics
 - **Health Connect integration:** reads sleep sessions and heart rate written by the user's smartwatch app.
 - **Nightly sleep quality score:** a composite of sleep duration (50%), heart rate (30%) and movement from sleep stages (20%). If a signal is missing, its weight is redistributed across the available ones.
 - **Bedtime adherence:** compares when the user actually went to sleep against their target bedtime.
-- **Analytics dashboard:** a 7-day detail view and a 30-day sleep trend with a trailing average line, plus generated insights.
-- **Sync status you can act on:** the Progress dashboard and the morning summary show whether last night's data arrived, and what to do if it didn't, with a Sync button to check again.
+- **Performance tab (analytics dashboard):** a 7-day detail view and a 30-day sleep trend with a trailing average line, plus generated insights.
+- **Sync status you can act on:** the Performance tab and the morning summary show whether last night's data arrived, and what to do if it didn't, with a Sync button to check again.
 - **Morning summary:** a pop-up with last night's results. On a night with no sleep data it still appears, says what is unavailable, and appears again with the score if the data arrives later.
 - **Missing-data reminder:** a 9:00 AM notification, sent only when last night's sleep data is missing, reminding the user to open their watch app to sync.
 - **No-data nights stay honest:** a night without sleep data is never counted as a good or bad night in the analytics.
@@ -80,13 +81,11 @@ To install, open the APK on an Android phone. If Android blocks it, allow **Inst
 
 ## Screenshots
 
-<!-- TODO: add the six PNG screenshots to docs/screenshots/ using these exact file names. -->
-
 | Onboarding | Nightly routine | Shleepy |
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/onboarding.png" width="220" alt="Onboarding: bedtime and activity setup"> | <img src="docs/screenshots/routine.png" width="220" alt="Guided nightly routine"> | <img src="docs/screenshots/companion.png" width="220" alt="Shleepy companion screen"> |
-| **Analytics** | **Leaderboard** | **Sleep Shop** |
-| <img src="docs/screenshots/analytics.png" width="220" alt="Analytics dashboard"> | <img src="docs/screenshots/leaderboard.png" width="220" alt="Friends leaderboard"> | <img src="docs/screenshots/shop.png" width="220" alt="Sleep Shop outfits"> |
+| **Performance** | **Leaderboard** | **Sleep Shop** |
+| <img src="docs/screenshots/analytics.png" width="220" alt="Performance tab: sleep analytics"> | <img src="docs/screenshots/leaderboard.png" width="220" alt="Friends leaderboard"> | <img src="docs/screenshots/shop.png" width="220" alt="Sleep Shop outfits"> |
 
 ---
 
@@ -199,7 +198,7 @@ Both `keystore.properties` and keystore files are gitignored. Without them, the 
 ### Release
 1. Increase `versionCode` and `versionName` in `app/build.gradle.kts`.
 2. Run `./gradlew assembleRelease`.
-3. Create a GitHub Release tagged `v<version>` (e.g., `v1.2.8`) and attach **both** the APK and its `.sha256` file.
+3. Create a GitHub Release tagged `v<version>` (e.g., `v1.2.9`) and attach **both** the APK and its `.sha256` file.
 
 The in-app updater reads the latest GitHub Release, so publishing a release makes it available to existing users.
 
@@ -224,7 +223,7 @@ Smartwatch → Gadgetbridge (or the watch brand app) → Health Connect → Noct
 1. The user wears the watch to sleep.
 2. In the morning, Gadgetbridge (or the watch brand app) syncs the night's data while the watch is connected by Bluetooth, and writes it to Health Connect.
 3. Noctra reads sleep sessions and heart rate from Health Connect, computes the sleep quality score, and stores the results in Supabase.
-4. If nothing has arrived, Noctra says so on the Progress dashboard and in the morning summary, and sends a 9:00 AM reminder to open the watch app.
+4. If nothing has arrived, Noctra says so on the Performance tab and in the morning summary, and sends a 9:00 AM reminder to open the watch app.
 
 Step-by-step setup guides for Gadgetbridge and each companion app are in the in-app help center and in the *Access Instructions and Device Setup Guide*. Verified data-sharing behavior per companion app is recorded in [`COMPANION_APP_DATA_SHARING.md`](COMPANION_APP_DATA_SHARING.md).
 
@@ -267,8 +266,8 @@ Two notifications use exact alarms (AlarmManager), and both are rescheduled afte
 
 | Document | Description |
 |---|---|
-| [`Noctra-SDD-revised.md`](Noctra-SDD-revised.md) | Software Design Description, current version |
-| [`Noctra_SRS.docx`](Noctra_SRS.docx) | Software Requirements Specification, earlier version. The current version (v2.2) is in the team's Google Drive. |
+| [`Noctra-SDD-revised.md`](Noctra-SDD-revised.md) | Software Design Description, working copy in Markdown. The final formatted SDD (v2.3, with all diagrams) is in the team's Google Drive (`03_Updated_Technical_Documentation`). |
+| [`Noctra_SRS.docx`](Noctra_SRS.docx) | Software Requirements Specification, earlier version. The current version (v2.2) is in the team's Google Drive (`03_Updated_Technical_Documentation`). |
 | [`Noctra_SDD.docx`](Noctra_SDD.docx) | Software Design Description, earlier version (September 2026), replaced by `Noctra-SDD-revised.md` |
 | [`SDD_DEVIATIONS.md`](SDD_DEVIATIONS.md) | Where the implementation differs from the SDD, and why |
 | [`COMPANION_APP_DATA_SHARING.md`](COMPANION_APP_DATA_SHARING.md) | What each watch app actually sends to Health Connect |
