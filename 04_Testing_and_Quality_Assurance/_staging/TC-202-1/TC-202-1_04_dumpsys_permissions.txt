@@ -1,0 +1,6 @@
+﻿android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND
+android.permission.health.READ_SLEEP
+android.permission.health.READ_HEART_RATE
+android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+android.permission.health.READ_SLEEP: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+android.permission.health.READ_HEART_RATE: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]

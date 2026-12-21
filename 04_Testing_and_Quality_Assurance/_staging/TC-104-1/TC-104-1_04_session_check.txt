@@ -1,0 +1,2 @@
+Capture: 2026-12-14 17:05 local - cold start after force-stop, proving session restored from app-private storage
+12-14 17:04:28.917 D/MainActivity( 3593): Session check: true

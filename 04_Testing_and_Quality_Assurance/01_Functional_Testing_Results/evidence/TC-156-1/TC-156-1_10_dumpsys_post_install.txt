@@ -1,0 +1,33 @@
+TC-156-1 — post-install state proof (adb, host 2026-12-20 ~18:05)
+Context: fixture release v1.2.10 published with asset Noctra-1.2.10.apk = the 1.2.9 build renamed
+(staged from app\build\outputs\apk\release\Noctra-1.2.9.apk; embedded versionName unchanged).
+
+--- adb shell dumpsys package com.noctra.app ---
+    versionCode=12 minSdk=28 targetSdk=36
+    versionName=1.2.9
+    lastUpdateTime=2026-12-19 22:35:50      (device clock ~19.4 h behind host -> host 2026-12-20 ~18:01)
+    firstInstallTime=2026-12-05 16:32:52
+
+--- logcat (tag UpdateInstaller) ---
+12-19 22:30:42.315 15406 15406 D UpdateInstaller: download enqueued id=27 version=1.2.10
+
+--- sha256 of the downloaded asset on device ---
+$ adb shell sha256sum /sdcard/Android/data/com.noctra.app/files/Noctra-1.2.10.apk
+af9b2f5f4ef5f0c5247cf3c1f837f38b027908ee683fc2a285d2051bb2daae6e  .../Noctra-1.2.10.apk
+= identical to the staged fixture file and to the published .sha256 asset content
+  (Noctra-1.2.10.apk.sha256) -> UpdateInstaller.verify() = MATCH, which is why the system
+  installer was reached (a MISMATCH deletes the file and shows a retryable error instead —
+  TC-157-1's negative path was NOT taken).
+
+--- Interpretation ---
+1. The install confirmed in the system installer (shots 07 "Update this app?" -> 08 "Updating...")
+   COMMITTED: lastUpdateTime advanced from the previous install to this run.
+2. versionName stays 1.2.9 because the fixture APK's embedded BuildConfig is 1.2.9 — renaming
+   the release asset cannot change the version inside the APK.
+3. Therefore GitHub tag v1.2.10 remains newer than installed 1.2.9 after every install, and the
+   update flow correctly re-offers / auto-resumes on every check (UpdateFlowDialogFragment.kt
+   lines 164-170: cached APK -> straight to verify -> installer) until the fixture release is
+   deleted. Loop = fixture-staging limitation, NOT a product defect: with a genuine 1.2.10
+   release the version would advance and the flow would end (SRS UC-1.4.8 postcondition).
+4. Cached asset on device: /sdcard/Android/data/com.noctra.app/files/Noctra-1.2.10.apk
+   (130,630,782 B, identical to the staged fixture).

@@ -1,0 +1,29 @@
+TC-156-1 — logcat: post-cleanup silence (the re-offer loop is closed)
+Run date 2026-12-20, host times; adb logcat -d -s UpdateChecker:D UpdateInstaller:D.
+
+Sequence A (~22:22 host, first cold open AFTER the fixture release was deleted):
+1. $ adb shell am force-stop com.noctra.app
+   $ adb logcat -c
+   $ adb shell monkey -p com.noctra.app -c android.intent.category.LAUNCHER 1
+   -> the app opened on the TC-158-1 session's resume dialog, which withheld the scheduled
+      check: logcat dump taken 14 s after launch = [EMPTY] (full transcript and analysis:
+      TC-158-1_09_logcat_resume_dialog_withheld.txt).
+2. Tapped "Not Now" -> gate opens -> deferred check fired ~2 s later:
+   12-20 22:22:20.611 21420 21420 D UpdateChecker: check: up to date (latest=1.2.9)
+3. Screenshot TC-156-1_12_post_fixture_cleanup_silent.png: Companion screen, NO update
+   offer, NO dialog, app fully usable — while during the fixture's lifetime every cold open
+   re-offered 1.2.10 (shot 09). Loop closed.
+
+Sequence B (23:40 host, clean cold open after the FR-2.2 away-expiry removed the session —
+cross-reference TC-158-1_10_logcat_post_expiry_check.txt):
+   12-20 23:40:50.761 24509 24509 D UpdateChecker: check: up to date (latest=1.2.9)
+   -> again no offer; screenshot TC-158-1_07_state_on_open_after_window.png.
+
+Interpretation:
+- With the fixture release AND tag deleted, /releases/latest returns v1.2.9 = installed
+  version -> CheckResult.UpToDate -> silent path on every check (both automatic cold-open
+  and manual Settings check), exactly as observed in TC-156-2 before the fixture existed.
+- No CheckResult.Available line, no update dialog, no UpdateInstaller activity, no crash
+  at any point after cleanup.
+- Logcat line timestamps are the device clock (INC-004 environment note); screenshot file
+  times (host) are authoritative.

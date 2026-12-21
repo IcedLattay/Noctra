@@ -1,0 +1,34 @@
+TC-158-1 — SQL: routine session states (Supabase SQL Editor, run by tester 2026-12-20 ~23:45 host)
+Account: earljohngguimoc@gmail.com (fa569d0a-7af2-49ed-9fa5-a18d3d504b7f)
+
+--- Query ---
+select *
+from routine_sessions
+where user_id = (select id::text from auth.users where email = 'earljohngguimoc@gmail.com')
+order by session_date desc
+limit 10;
+
+--- Result (verbatim) ---
+id                                   | user_id                              | routine_config_id                    | session_date | start_timestamp               | completion_timestamp | streak_at_completion | multiplier_applied | tokens_earned | xp_earned | session_status | status  | quick_mode
+3c96d059-0c5d-478b-ab1a-c346181a8e4d | fa569d0a-7af2-49ed-9fa5-a18d3d504b7f | a067100f-db31-4fb4-95b7-83997d0ee3a0 | 2026-12-20   | 2026-12-20 21:49:43.594911+00 | null                 | null                 | null               | null          | null      | null           | PENDING | null
+62a671e6-0998-4494-98ad-398651a3d9e6 | fa569d0a-7af2-49ed-9fa5-a18d3d504b7f | null                                 | 2026-12-19   | 2026-12-19 00:00:00+00        | null                 | null                 | null               | null          | null      | null           | MISSED  | null
+bc68ffd2-b96e-42ec-949d-7b1f353119ec | fa569d0a-7af2-49ed-9fa5-a18d3d504b7f | null                                 | 2026-12-18   | 2026-12-18 00:00:00+00        | null                 | null                 | null               | null          | null      | null           | MISSED  | null
+fce2b565-40d7-4bdc-9990-a0082b59e3e9 | fa569d0a-7af2-49ed-9fa5-a18d3d504b7f | null                                 | 2026-12-17   | 2026-12-17 00:00:00+00        | null                 | null                 | null               | null          | null      | null           | MISSED  | null
+5910898c-521b-48c8-a1ea-f8cf4e750385 | fa569d0a-7af2-49ed-9fa5-a18d3d504b7f | null                                 | 2026-12-16   | 2026-12-16 00:00:00+00        | null                 | null                 | null               | null          | null      | null           | MISSED  | null
+45a15205-31aa-4ff1-9ee0-0278596a443a | fa569d0a-7af2-49ed-9fa5-a18d3d504b7f | null                                 | 2026-12-15   | 2026-12-15 00:00:00+00        | null                 | null                 | null               | null          | null      | null           | MISSED  | null
+499f81ae-9b87-432d-be7c-bc333424dea8 | fa569d0a-7af2-49ed-9fa5-a18d3d504b7f | null                                 | 2026-12-14   | 2026-12-14 00:00:00+00        | null                 | null                 | null               | null          | null      | null           | MISSED  | null
+
+--- Interpretation ---
+1. The TC-158-1 session row (3c96d059…) was created by Begin Routine at
+   start_timestamp 21:49:43+00 (matches screenshot TC-158-1_01, file time 21:49:02 host,
+   taken just before Start) and remains status = PENDING with completion_timestamp null:
+   the session was NEVER completed (STD §3.54 step 4 not executed — routine window closed
+   at 23:00; recorded as a procedure adaptation in the write-up).
+2. The FR-2.2 away-expiry cleared only the LOCAL resume cache (no DB status change) —
+   proven on device: next cold open showed no resume dialog, home returned to BeforeWindow
+   (TC-158-1_07/_08) and the update check ran (TC-158-1_10). The PENDING row does not
+   block future runs: the completion guard and home logic are keyed on status = 'COMPLETED'
+   for the current screen date, and a new night creates a new row.
+3. The MISSED rows (2026-12-14 … 2026-12-19) are the nightly markers written by the
+   background streak job for nights with no completed session — pre-existing state,
+   consistent with current_streak = 0 (reward_ledger).

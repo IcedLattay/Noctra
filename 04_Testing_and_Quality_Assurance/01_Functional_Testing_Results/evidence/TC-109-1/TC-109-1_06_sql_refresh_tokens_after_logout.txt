@@ -1,0 +1,31 @@
+TC-109-1 — Logout (Valid) — Supabase SQL evidence AFTER logout (session invalidation check)
+Account: partial@university.edu.ph (user_id 96c3736b-0038-4b4f-bc90-db399c2bcaa6)
+Executed: 2026-12-19 (host time, UTC+8)
+
+QUERY:
+------------------------------------------------------------
+select *
+from auth.refresh_tokens
+where user_id = '96c3736b-0038-4b4f-bc90-db399c2bcaa6'
+order by created_at desc
+limit 10;
+
+RESULT (columns: id | token | revoked | created_at | updated_at | parent | session_id):
+------------------------------------------------------------
+1554 | t33vmtxg6gb6 | false | 2026-12-19 05:50:03.880019+00 | 2026-12-19 05:50:03.880019+00 | null     | 79c041f7-f4bc-4b7e-9f28-bb62c43de17c
+1520 | egxkk345fnmf | false | 2026-12-18 08:32:59.153061+00 | 2026-12-18 08:32:59.153061+00 | o7q44llou544 | 2bff53ef-5c80-42a0-b156-11027752f792
+1518 | o7q44llou544 | true  | 2026-12-18 07:44:57.866015+00 | 2026-12-18 08:32:59.147195+00 | vxncvxfehcz3 | 2bff53ef-5c80-42a0-b156-11027752f792
+1517 | vxncvxfehcz3 | true  | 2026-12-18 07:10:23.209099+00 | 2026-12-18 07:44:57.850421+00 | vakohsf2p5l7 | 2bff53ef-5c80-42a0-b156-11027752f792
+1506 | vakohsf2p5l7 | true  | 2026-12-17 07:22:35.808181+00 | 2026-12-18 07:10:23.184235+00 | bjctyynelbd5 | 2bff53ef-5c80-42a0-b156-11027752f792
+1505 | bjctyynelbd5 | true  | 2026-12-17 06:34:34.543898+00 | 2026-12-17 07:22:35.801356+00 | null     | 2bff53ef-5c80-42a0-b156-11027752f792
+1504 | p5keeeipen6k | false | 2026-12-17 06:31:52.083098+00 | 2026-12-17 06:31:52.083098+00 | null     | 967c2e80-e993-4400-9e7e-35815619c24b
+1503 | lr7iqb2pjmbp | false | 2026-12-17 06:20:40.784094+00 | 2026-12-17 06:20:40.784094+00 | null     | 23510845-a59c-4e00-8e18-638c1094ccbf
+1502 | dw4zl7o2jqwq | false | 2026-12-17 06:18:51.553206+00 | 2026-12-17 06:18:51.553206+00 | skeykwqyuxl2 | d22c1904-db3b-4553-8789-345eaf75c6c1
+1471 | skeykwqyuxl2 | true  | 2026-12-15 12:26:01.097555+00 | 2026-12-17 06:18:51.532257+00 | null     | d22c1904-db3b-4553-8789-345eaf75c6c1
+
+ANALYSIS:
+- Token id 1554 belongs to session 79c041f7 — the session just logged out of.
+- revoked = false, updated_at unchanged since login (05:50:03.88+00).
+- revoked=true rows are refresh-ROTATION history (parent chain), not logout events.
+- Conclusion at this point: logout did NOT revoke the active refresh token
+  server-side. See TC-109-1_07 for the functional confirmation (refresh probe).

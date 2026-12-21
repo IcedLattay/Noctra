@@ -1,0 +1,40 @@
+TC-111-1 — SQL checks (Supabase SQL Editor, 2026-12-20 ~16:52-16:53 host, before reading the Profile screen)
+Account: earljohngguimoc@gmail.com (fa569d0a-7af2-49ed-9fa5-a18d3d504b7f)
+
+--- Query 1: identity ---
+select user_id, display_name, email, updated_at
+from user_profiles
+where user_id = (select id::text from auth.users where email = 'earljohngguimoc@gmail.com');
+
+Result:
+user_id                              | display_name | email                     | updated_at
+fa569d0a-7af2-49ed-9fa5-a18d3d504b7f | Maria Clara  | earljohngguimoc@gmail.com | 2026-12-14 05:13:07.583084+00
+
+--- Query 2: stats + expected companion stage ---
+select current_streak, longest_streak, total_xp,
+       case when total_xp < 1500 then 'Depleted'
+            when total_xp < 5000 then 'Awakening'
+            when total_xp < 15000 then 'Charged'
+            when total_xp < 50000 then 'Overdrive'
+            else 'Zen Master' end as expected_stage
+from reward_ledger
+where user_id = (select id::text from auth.users where email = 'earljohngguimoc@gmail.com');
+
+Result:
+current_streak | longest_streak | total_xp | expected_stage
+0             | 0              | 0        | Depleted
+
+--- Query 3: routines completed (app counts status = 'COMPLETED', RoutineSessionRepository.countCompletedSessions) ---
+select count(*) as routines_completed
+from routine_sessions
+where user_id = (select id::text from auth.users where email = 'earljohngguimoc@gmail.com')
+  and status = 'COMPLETED';
+
+Result:
+routines_completed
+0
+
+Note: STD S3.55.2 precondition "authenticated, onboarded user with existing data" was NOT satisfied —
+the account has 0 completed sessions and 0 XP. All rendered values matched SQL exactly (0/0/0,
+Depleted, "You need 1500 XP" = 1500-0). A transient seed was then applied to exercise non-zero
+rendering and stage derivation — see TC-111-1_07_sql_seed_revert.txt.

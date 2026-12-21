@@ -1,0 +1,22 @@
+TC-113-1 — SQL persistence check (Supabase SQL Editor, 2026-12-20 ~16:59 host)
+Account: earljohngguimoc@gmail.com (fa569d0a-7af2-49ed-9fa5-a18d3d504b7f)
+
+--- After tapping confirm with "Maria Clara Updated" ---
+select display_name, updated_at
+from user_profiles
+where user_id = (select id::text from auth.users where email = 'earljohngguimoc@gmail.com');
+
+Result:
+display_name        | updated_at
+Maria Clara Updated | 2026-12-20 08:57:51.935677+00
+
+(08:57:51+00 = 16:57:51 host (UTC+8) — matches screenshot TC-113-1_02 at 16:57:59 host,
+so the PATCH was committed by the confirm tap, i.e. UserProfileRepository.updateDisplayName.)
+The UPDATE sets display_name and updated_at = now() (UserProfileRepository.kt:44-47).
+
+--- Revert after evidence capture ---
+update user_profiles
+set display_name = 'Maria Clara', updated_at = now()
+where user_id = (select id::text from auth.users where email = 'earljohngguimoc@gmail.com');
+
+Executed successfully; account name restored to "Maria Clara" for the remaining test cases.

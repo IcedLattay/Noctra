@@ -1,0 +1,33 @@
+TC-202-1 — Manage Health Connect Permissions – View Status
+Step 4 (STD §3.44.4): revoke a permission, return to app, verify chip updates reactively on resume
+Executed: 2026-12-19, host time (UTC+8), emulator-5554 (AVD Pixel_9_Pro, API 37)
+
+CROSS-CHECK QUERY (adb):
+------------------------------------------------------------
+adb shell dumpsys package com.noctra.app | grep "android.permission.health"
+
+STATE 1 — BEFORE the test (baseline, captured 20:00 host, file TC-202-1_04):
+------------------------------------------------------------
+android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+android.permission.health.READ_SLEEP: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+android.permission.health.READ_HEART_RATE: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+
+STATE 2 — AFTER revoking READ_SLEEP via adb (step 4, ~20:39 host):
+------------------------------------------------------------
+$ adb shell pm revoke com.noctra.app android.permission.health.READ_SLEEP   (exit code 0)
+android.permission.health.READ_SLEEP: granted=false, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+android.permission.health.READ_HEART_RATE: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+
+→ Tester backgrounded/foregrounded Noctra (resume) → chip screen updated WITHOUT reopening it:
+  Sleep Data chip flipped Granted → "Not Granted"; Heart Rate Data stayed "Granted";
+  Sleep Stages also flipped to "Not Granted" (shares the sleep permission group).
+  Screenshot: TC-202-1_05_chip_required_after_revoke.png (device clock 8:37 PM, file 20:41 host).
+
+STATE 3 — AFTER re-granting (state restored, ~20:44 host):
+------------------------------------------------------------
+$ adb shell pm grant com.noctra.app android.permission.health.READ_SLEEP   (exit code 0)
+android.permission.health.READ_SLEEP: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+android.permission.health.READ_HEART_RATE: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+
+CONCLUSION: chip state tracks the actual grant state and refreshes on resume — STD §3.44.4 step 4 met.
+Note: the chip label is "Not Granted" (per SRS UC-1.4.4), not "Required" as the original STD §3.44.3 wording said — STD revised to v2.3, no incident.

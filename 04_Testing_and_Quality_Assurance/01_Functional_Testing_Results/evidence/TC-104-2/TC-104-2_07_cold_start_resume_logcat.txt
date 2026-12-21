@@ -1,0 +1,3 @@
+--------- beginning of main
+12-14 23:20:52.673 23024 23024 D MainActivity: Session check: true
+12-14 23:20:53.781 23024 23024 D MainActivity: Onboarding resume: userId=96c3736b-0038-4b4f-bc90-db399c2bcaa6 step=1 completed=false

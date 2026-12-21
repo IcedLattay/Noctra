@@ -1,0 +1,18 @@
+﻿Source: pasted logcat text in 'Testing and Quality Assurance.docx' under TC-101-4 (docx word/document.xml)
+Captured by: Tester A during TC-101-4 execution
+
+TC-101-1
+TC-101-2
+TC-101-4
+Logcat: app_log write failed (runType=account_created) (Fix with AI)
+io.github.jan.supabase.exceptions.UnknownRestException: insert or update on table "app_log" violates foreign key constraint "app_log_user_id_fkey" (Key (user_id)=(cd3e0d87-428d-4d68-9f29-ff5ee75c445f) is not present in table "users".)
+URL: https://zoiisbxffvjtfnulwarv.supabase.co/rest/v1/app_log?select=%2A
+Headers: [Authorization=[Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpvaWlzYnhmZnZqdGZudWx3YXJ2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk3MDI3MjIsImV4cCI6MjA5NTI3ODcyMn0.i6cEQbuVAlrej1TIF32Fr8bTg4f_7JS2hHSdwas7SbE], Prefer=[return=representation,missing=default], Content-Profile=[public], apikey=[eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpvaWlzYnhmZnZqdGZudWx3YXJ2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk3MDI3MjIsImV4cCI6MjA5NTI3ODcyMn0.i6cEQbuVAlrej1TIF32Fr8bTg4f_7JS2hHSdwas7SbE], X-Client-Info=[supabase-kt/2.4.0], Accept=[application/json], Accept-Charset=[UTF-8]]
+Http Method: POST
+at io.github.jan.supabase.postgrest.PostgrestImpl.parseErrorResponse(PostgrestImpl.kt:50)
+at io.github.jan.supabase.gotrue.AuthenticatedSupabaseApiKtauthenticatedSupabaseApi3.invoke(AuthenticatedSupabaseApi.kt:58)
+at io.github.jan.supabase.gotrue.AuthenticatedSupabaseApiKtauthenticatedSupabaseApi3.invoke(AuthenticatedSupabaseApi.kt:58)
+at io.github.jan.supabase.network.SupabaseApi.rawRequest$suspendImpl(SupabaseApi.kt:25)
+at io.github.jan.supabase.network.SupabaseApirawRequest1.invokeSuspend(SupabaseApi.kt:14)
+at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
+at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)

@@ -1,0 +1,23 @@
+TC-131-1 - reward_ledger before/after (Supabase SQL Editor, main account fa569d0a-7af2-49ed-9fa5-a18d3d504b7f)
+
+Query (run twice - before opening the rules sheet, after dismissing it):
+  select token_balance, total_xp, current_streak, has_first_miss, last_session_date, last_updated
+  from reward_ledger
+  where user_id = 'fa569d0a-7af2-49ed-9fa5-a18d3d504b7f';
+
+Before (captured 2026-12-20 ~23:40 host = 15:40 UTC):
+  token_balance | total_xp | current_streak | has_first_miss | last_session_date | last_updated
+  0             | 0        | 0              | true           | 2026-12-19        | 2026-12-20 15:40:47.825029+00
+
+After (captured 2026-12-21 01:05 host = 17:05 UTC, after: badge tap -> rules sheet -> Learn more ->
+Help Center article -> back -> rules sheet dismissed, screenshots 01-04):
+  token_balance | total_xp | current_streak | has_first_miss | last_session_date | last_updated
+  0             | 0        | 0              | true           | 2026-12-19        | 2026-12-20 17:05:31.879742+00
+
+Result: every reward field identical (0/0/0, has_first_miss unchanged, last_session_date unchanged).
+Only last_updated advanced; its new value (17:05:31 UTC = 01:05:31 host) is coincident with the
+Routines-home data refresh after the sheet was dismissed (home screenshot 04, 01:05:53 host), not with
+sheet viewing, and no reward value changed.
+
+=> viewing the streak rules sheet performs no reward_ledger write (STD 3.77.3 "viewing performs no
+reward_ledger write" / 3.77.4 step 6).

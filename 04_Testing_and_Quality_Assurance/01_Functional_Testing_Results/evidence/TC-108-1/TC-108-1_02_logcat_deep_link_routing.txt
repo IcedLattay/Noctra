@@ -1,0 +1,3 @@
+﻿12-14 22:29:00.017 20702 20702 D DeepLink: noctra://reset-password query=[code:len=36] fragment=[none]
+12-14 22:29:00.019 20702 20702 D MainActivity: Session check: false
+12-14 22:29:01.249 20702 20702 D DeepLink: PKCE session established

@@ -1,0 +1,27 @@
+TC-109-1 — Logout (Valid) — Supabase SQL evidence AFTER logout
+Account: partial@university.edu.ph (user_id 96c3736b-0038-4b4f-bc90-db399c2bcaa6)
+Executed: 2026-12-19 (host time, UTC+8)
+
+NOTE: First attempt failed — this project's auth.sessions has no last_used_at column
+(error 42703). It also has NO revoked_at column, so revocation state cannot be read
+from auth.sessions here; auth.refresh_tokens.revoked is the usable indicator.
+
+QUERY:
+------------------------------------------------------------
+select *
+from auth.sessions
+where user_id = (select id from auth.users where email = 'partial@university.edu.ph')
+order by created_at desc
+limit 5;
+
+RESULT:
+------------------------------------------------------------
+id                                   | created_at                    | updated_at                    | refreshed_at               | user_agent  | tag
+79c041f7-f4bc-4b7e-9f28-bb62c43de17c | 2026-12-19 05:50:03.832848+00 | 2026-12-19 05:50:03.832848+00 | null                       | Ktor client | null
+2bff53ef-5c80-42a0-b156-11027752f792 | 2026-12-17 06:34:34.535172+00 | 2026-12-18 08:32:59.177132+00 | 2026-12-18 08:32:59.177013 | Ktor client | null
+967c2e80-e993-4400-9e7e-35815619c24b | 2026-12-17 06:31:52.063011+00 | 2026-12-17 06:31:52.063011+00 | null                       | Ktor client | null
+23510845-a59c-4e00-8e18-638c1094ccbf | 2026-12-17 06:20:40.767584+00 | 2026-12-17 06:20:40.767584+00 | null                       | Ktor client | null
+d22c1904-db3b-4553-8789-345eaf75c6c1 | 2026-12-15 12:26:01.063767+00 | 2026-12-17 06:18:51.56957+00  | 2026-12-17 06:18:51.569441 | Ktor client | null
+
+Session 79c041f7 = the session that was logged out of (created 05:50:03 UTC,
+used for TC-115-1/120-1/219-1 testing). Row still present after logout.

@@ -1,0 +1,24 @@
+TC-156-2 — logcat capture: UpdateChecker tag (adb logcat -d -s UpdateChecker:D)
+Run date: 2026-12-20, host times 17:00:55-17:01:42 (screenshot file times are authoritative;
+logcat line timestamps carry the emulator's unreliable device clock — INC-004 environment note,
+device clock ~19 h behind host on this run).
+Precondition verified: GitHub Releases latest = v1.2.9 = installed version (App Version 1.2.9
+also visible on the Settings screen in TC-156-2_02_toast_latest_version.png).
+
+Buffer cleared (adb logcat -c) before the cold open.
+
+Full captured output:
+
+--------- beginning of main
+12-19 21:35:12.547 13477 13477 D UpdateChecker: check: up to date (latest=1.2.9)
+12-19 21:36:16.686 13477 13477 D UpdateChecker: check: up to date (latest=1.2.9)
+12-19 21:36:18.642 13477 13477 D UpdateChecker: check: up to date (latest=1.2.9)
+12-19 21:36:24.004 13477 13477 D UpdateChecker: check: up to date (latest=1.2.9)
+
+Interpretation:
+- Line 1 (device 21:35:12 ~ host 17:00:37): the automatic cold-open check — no offer shown
+  (screenshot TC-156-2_01_cold_open_no_offer.png, taken ~15 s after launch) -> silent path OK.
+- Lines 2-4 (device 21:36:16/18/24 ~ host 17:01:16/18/24): manual "Check for updates" taps in
+  Settings — the tester re-tapped to photograph the ~2.5 s toast; each check returned up-to-date
+  and the toast "You're on the latest version" was captured (screenshot TC-156-2_02).
+- No CheckResult.Available line, no crash, no update dialog at any point.

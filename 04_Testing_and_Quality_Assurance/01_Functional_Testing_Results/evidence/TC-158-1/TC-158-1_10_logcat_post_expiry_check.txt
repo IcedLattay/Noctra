@@ -1,0 +1,34 @@
+TC-158-1 — logcat: gate open after the session ended, check runs, no offer
+(STD §3.54 step 4/5 adaptation evidence — see write-up note on the window-closed deviation).
+Captured 2026-12-20 23:40 host by adb.
+
+Background: the session started 21:49 host was left at the resume dialog at 22:02/22:22 host.
+By 23:40 host the FR-2.2 away limit (>= 60 minutes, ReturnRule.classify -> Outcome.EXPIRED)
+had passed, so the next cold open ran onSafetyNetExpired(EndReason.AWAY): the session was
+ended without completion, the local resume cache cleared, and no dialog shown.
+
+Sequence:
+1. $ adb shell am force-stop com.noctra.app
+   $ adb logcat -c
+   $ adb shell monkey -p com.noctra.app -c android.intent.category.LAUNCHER 1   (cold open)
+2. ~14 s later:
+   $ adb logcat -d -s UpdateChecker:D UpdateInstaller:D
+
+   Output:
+   12-20 23:40:50.761 24509 24509 D UpdateChecker: check: up to date (latest=1.2.9)
+
+   Interpretation: with the session gone and no dialog up, the gate was open and the
+   scheduled check executed (no withholding). GitHub latest = v1.2.9 (fixture release
+   deleted) -> up-to-date -> NO offer dialog. Screenshot TC-158-1_07_state_on_open_after_window.png
+   (Companion tab, nothing on top) confirms no prompt appeared.
+
+3. Navigated to the Routines tab:
+   Screenshot TC-158-1_08_routines_home_after_expiry.png shows "My Routines / 3 activities /
+   20 minutes total", window hint "Routine opens at 9:40 PM" and the "Edit Routine" button —
+   i.e. the normal BeforeWindow state with NO Resume button and NO resume dialog: the
+   session's local cache was cleared by the safety-net expiry.
+
+Taken together with TC-158-1_09: the deferral held while the session/dialog were active and
+ended once the session was gone — the "deferral ends" behaviour of STD §3.54.3, observed on
+the session-ended branch (the session-completed branch was not executable: the routine
+window had closed at 23:00 host — documented as a procedure adaptation in the write-up).

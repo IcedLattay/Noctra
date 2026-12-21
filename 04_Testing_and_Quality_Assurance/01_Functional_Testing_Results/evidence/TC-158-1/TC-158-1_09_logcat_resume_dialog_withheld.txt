@@ -1,0 +1,39 @@
+TC-158-1 — logcat: no GitHub request while the resume dialog is up, request fires on dismissal
+(STD §3.54 step 3 + step 6 second half). Captured 2026-12-20 ~22:20-22:22 host by adb.
+
+Sequence:
+1. $ adb shell am force-stop com.noctra.app
+   $ adb logcat -c
+   $ adb shell monkey -p com.noctra.app -c android.intent.category.LAUNCHER 1   (cold open)
+   -> App opens on the resume dialog ("Routine Paused / Resume? / Resume at Step 1 of 3").
+      (Same dialog state as screenshot TC-158-1_03_resume_dialog_no_offer.png, 22:02 host;
+       a second occurrence was observed at 22:22 host during this capture.)
+
+2. ~14 s after launch (past the +4 s scheduleUpdateCheck delay), while the dialog is ON SCREEN:
+   $ adb logcat -d -s UpdateChecker:D UpdateInstaller:D
+
+   Output: [EMPTY - no lines]
+
+   Interpretation: the scheduled cold-open check made NO network request while the resume
+   dialog was up. UpdateChecker.kt logs "check: HTTP <status>" for every request it issues
+   (line 92), "check: up to date" on an up-to-date result (line 101) and "check: failed" on
+   error (line 133) — an empty buffer therefore proves no attempt was made (gate held:
+   RoutineViewModel.updatesWithheld = resumeDialogPending while ResumeRoutineDialogFragment
+   shows; MainActivity.startUpdateCheck suspends on it BEFORE calling UpdateChecker.check()).
+
+3. User tapped "Not Now" (button bounds [144,1920][1136,2106] located via uiautomator dump;
+   tap at ~22:22:18 host) -> dialog dismissed -> gate opens.
+
+4. Immediate re-dump:
+   $ adb logcat -d -s UpdateChecker:D UpdateInstaller:D
+
+   Output:
+   12-20 22:22:20.611 21420 21420 D UpdateChecker: check: up to date (latest=1.2.9)
+
+   Interpretation: the deferred check ran ~2 s after the dialog was dismissed and, the
+   fixture release having been deleted from GitHub Releases by then, returned up-to-date.
+   No update offer appeared at any point while the dialog was showing (screenshot evidence:
+   TC-158-1_03 / TC-158-1_04), and nothing stacked on the dialog — STD §3.54.3 met.
+
+Note: logcat line timestamps are the device clock (INC-004 environment — device clock
+ drifted during this cycle); screenshot file times (host) are authoritative.

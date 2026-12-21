@@ -1,0 +1,10 @@
+﻿=== TC-219-1 step 2 — controlled app restart proof (adb logcat, buffer cleared before the restart) ===
+Performed by tester A via adb on 2026-12-19 16:44 host time; device kernel clock is unreliable (see INC-004 environment note), so host time is authoritative.
+
+old PID: 29293 -> am force-stop -> process gone (pidof empty) -> am start -> new PID: 31091
+
+12-18 23:46:37.241 I/ActivityManager(  710): Force stopping com.noctra.app appid=10236 user=0: from pid 31071
+12-18 23:46:39.485 I/ActivityManager(  710): Start proc 31091:com.noctra.app/u0a236 for next-top-activity {com.noctra.app/com.noctra.app.MainActivity}
+12-18 23:46:41.589 I/ActivityTaskManager(  710): Displayed com.noctra.app/.MainActivity for user 0: +2s134ms
+
+Interpretation: real process death (force-stop) followed by a cold start — SettingsFragment after the restart re-reads the toggles from SharedPreferences (SettingsFragment.kt:80-81).

@@ -1,0 +1,18 @@
+Noctra QA - TC-117-1 logcat capture (tester-provided output, device buffer since rotated)
+Capture: adb logcat -d -s MainActivity Supabase-Core, taken 2026-12-17 during TC-117-1 execution (device clock = local UTC+8)
+Device: Emulator (API 37, Pixel 9 Pro profile)
+Account: partial@university.edu.ph (96c3736b-0038-4b4f-bc90-db399c2bcaa6)
+
+12-17 16:36:53.654 10694 10694 I Supabase-Core: SupabaseClient created! Please report any bugs you find.
+12-17 16:36:54.960 10694 10694 D MainActivity: Session check: true
+12-17 16:36:56.658 10694 10694 D MainActivity: Onboarding resume: userId=96c3736b-0038-4b4f-bc90-db399c2bcaa6 step=2 completed=false
+12-17 16:44:13.996 11121 11121 I Supabase-Core: SupabaseClient created! Please report any bugs you find.
+12-17 16:44:14.190 11121 11121 D MainActivity: Session check: true
+12-17 16:44:16.060 11121 11121 D MainActivity: Onboarding resume: userId=96c3736b-0038-4b4f-bc90-db399c2bcaa6 step=3 completed=false
+
+Notes:
+- 16:36 force-stop + restart resumed at step=2 -> routineSequencingFragment (clean sequencing screen for the reorder captures).
+- Between 16:36 and 16:44 the step advanced 2 -> 3: "Complete Routine Setup" saved onboarding_step = 3
+  (RoutineSequencingFragment.kt:284-287) and navigated on to Health Grant.
+- 16:44 restart resumed at step=3 -> post-sequencing screen (Health Grant) - confirms the confirm save.
+- No errors in this buffer (no failed request, no crash).

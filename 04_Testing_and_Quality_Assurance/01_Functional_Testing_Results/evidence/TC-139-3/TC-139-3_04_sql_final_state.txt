@@ -1,0 +1,27 @@
+TC-139-3 - SQL after (Supabase SQL Editor, 2026-12-21 ~01:33 host, after screenshot 03)
+
+1) select item_id, count(*) from user_inventory
+   where user_id = 'fa569d0a-7af2-49ed-9fa5-a18d3d504b7f' group by item_id;
+
+   item_id                               | count
+   761478ef-06f2-4a30-8be3-68459c3e0534 | 1        (Default - 0-cost row, pre-existing/observed)
+   7bde04bf-da5d-4cb6-99a0-40a58ca8131b | 1        (Pajamas)
+   ebefa437-4e00-499f-bda2-e11e8df9ae62 | 1        (Office)
+
+   => every item has exactly 1 row: re-tapping the already-owned Pajamas card inserted NO duplicate
+   row (STD 3.88.3 "no duplicate inventory row").
+
+2) select outfit_equipped from user_profiles
+   where user_id = 'fa569d0a-7af2-49ed-9fa5-a18d3d504b7f';
+
+   7bde04bf-da5d-4cb6-99a0-40a58ca8131b   (= Pajamas - re-equipped by the tap, replaced Office)
+
+3) select token_balance from reward_ledger
+   where user_id = 'fa569d0a-7af2-49ed-9fa5-a18d3d504b7f';
+
+   150   (unchanged by equip operations; purchases earlier in Block B took 350 -> 250 -> 150)
+
+Block B end state at test time (kept, disclosed): token_balance 150; inventory {Default, Office,
+Pajamas}; outfit_equipped = Pajamas. Afterwards a controlled TC-139-1 re-execution (reset balance to
+350, Pajamas row removed, item re-purchased - to recapture the SQL-after evidence) left
+token_balance = 250 with inventory and outfit unchanged; see TC-139-1_05_sql_token_balance_250.png.

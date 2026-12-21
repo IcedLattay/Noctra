@@ -1,0 +1,23 @@
+TC-139-2 - no-write verification via the recorded state chain (Supabase SQL Editor, 2026-12-21)
+
+A direct before/after pair for this single test was not captured in the moment; the tester's recorded
+outputs from the surrounding Block B steps prove the no-purchase outcome:
+
+1) Block B setup, before TC-139-2 (2026-12-21 ~01:0x host):
+     update reward_ledger set token_balance = 0 where user_id = 'fa569d0a-7af2-49ed-9fa5-a18d3d504b7f';
+   Executed as a safety no-op - the ledger check already showed token_balance = 0 (see
+   TC-131-1_05_sql_ledger_before_after.txt, After = 0 at 01:05 host).
+
+2) TC-139-2 executed 01:09 host: tap on Pajamas (cost 100) -> toast "Insufficient Dream Tokens"
+   only, purchase dialog never appeared (screenshot TC-139-2_02_insufficient_toast.png).
+
+3) Immediately afterwards TC-139-1 (01:11-01:14 host) recorded, after its own purchase:
+     token_balance = 250   (= explicit 350 seed - 100 purchase price)
+     user_inventory = exactly 1 row (pajamas)   [tester's SQL-after observation]
+   => before that purchase the inventory held 0 rows, so TC-139-2 inserted nothing, and the balance
+   had to be re-seeded to 350 between the tests, so TC-139-2 left token_balance untouched at 0.
+
+Conclusion: no purchase attempted, no user_inventory row, no reward_ledger deduction during
+TC-139-2 (STD 3.87.3 "no purchase attempted" met). The unmet part of the pass criterion is the UI
+state - SRS UC-2.2.3 requires a disabled Buy control with a greyed-out cost label; the build shows a
+fully tappable card with normal-colored cost and the SDD's toast instead -> INC-012.

@@ -1,0 +1,4 @@
+﻿12-14 22:29:00.017 20702 20702 D DeepLink: noctra://reset-password query=[code:len=36] fragment=[none]
+12-14 22:29:00.019 20702 20702 D MainActivity: Session check: false
+12-14 22:29:01.249 20702 20702 D DeepLink: PKCE session established
+https://bcaiacbe.r.bh.d.sendibt3.com/tr/cl/uVuEGJHqcWoMAu_jCEoVLwvNlMmrKXaN1bW2jdSV64EEieEMj7SHRKJo3avEMYrmOSUZaQdUdmUKPcPZD72GbYw2Mx4jMrJ67COgymEW1HYg69CeGOCColsSC3oquWK8jqhOxaZLQPuZGxwAk4lcgMlwwpsDyJpyGOn3Baz-4A8K8oPzbBZFxLFUDr1Zb2aqhmzA-Jo2goEXxfdsVNC40PgJ8_u8IrngxlUts0NfnHwuBsphIm1m9GnJ91VAaCOcWJOlYPOMvqUD4fYpP4WEHsw7ZQUvsbMxxuWDhgGRy79f5QTA2diykRIi6flODxg2vZHCl75XB6VLzXK6q7rzhGCAOiW0KJ-8FF6JrX54vqDpov27lZGL7Zoe63Ey6t3BwS1NawTfod6WZBIvnT7cVoKmYkb2BgDWkXdKU-pWX63XjMK3F3MdGH82DDPkKo-UwV5f6qtzxduQI5v2h0G9lTYYhnBiEUA-I2op94Jpe_3U0jlKOAn1__C94dN2IoQwUt6ChbFkxQ
