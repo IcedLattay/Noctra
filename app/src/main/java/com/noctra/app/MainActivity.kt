@@ -1176,4 +1176,20 @@ class MainActivity : AppCompatActivity(), DebugPanelListener {
             Toast.LENGTH_SHORT
         ).show()
     }
+
+    /** INC-051: debug-only one-time delivery probe (see WorkerDeliveryDiagnostic). */
+    override fun onEnqueueWorkerDeliveryProbe(delayMillis: Long, requireNetwork: Boolean) {
+        if (!BuildConfig.DEBUG) return
+        val run = com.noctra.app.ui.debug.WorkerDeliveryDiagnostic.enqueue(
+            applicationContext,
+            delayMillis,
+            requireNetwork
+        )
+        Toast.makeText(
+            this@MainActivity,
+            "Probe ${run.runId} enqueued (+${delayMillis / 1000}s" +
+                (if (requireNetwork) ", CONNECTED" else "") + ")",
+            Toast.LENGTH_LONG
+        ).show()
+    }
 }

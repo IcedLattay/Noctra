@@ -4,17 +4,11 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
 import com.noctra.app.data.utils.RoutinePersistenceHelper
-import com.noctra.app.workers.AuditBackfillWorker
-import com.noctra.app.workers.MissedSessionCheckerWorker
-import com.noctra.app.workers.MorningSyncWorker
-import com.noctra.app.workers.SleepFinalizationWorker
-import java.time.Duration
-import java.time.LocalTime
-import java.util.concurrent.TimeUnit
+import com.noctra.app.workers.PeriodicSchedule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class NoctraApplication : Application() {
 
@@ -30,83 +24,16 @@ class NoctraApplication : Application() {
         // Live connectivity: one observer for the process, feeding the
         // StateFlow every ViewModel watches (push — not per-load polling).
         com.noctra.app.utils.ConnectivityMonitor.start(this)
-        setupMorningSyncWorker()
-        setupMissedSessionWorker()
-        setupSleepFinalizationWorker()
-        setupAuditBackfillWorker()
-        createNotificationChannels()
-    }
 
-    private fun setupMorningSyncWorker() {
-        val syncRequest = PeriodicWorkRequestBuilder<MorningSyncWorker>(24, TimeUnit.HOURS)
-            .setInitialDelay(calculateDelayUntil(9, 0), TimeUnit.MILLISECONDS)
-            .addTag("MorningSyncWorker")
-            .build()
-
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-            "MorningSyncWorker",
-            ExistingPeriodicWorkPolicy.KEEP,
-            syncRequest
-        )
-    }
-
-    private fun setupMissedSessionWorker() {
-        val missedSessionRequest = PeriodicWorkRequestBuilder<MissedSessionCheckerWorker>(24, TimeUnit.HOURS)
-            .setConstraints(
-                androidx.work.Constraints.Builder()
-                    .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
-                    .build()
-            )
-            .setInitialDelay(calculateDelayUntil(9, 30), TimeUnit.MILLISECONDS)
-            .addTag("MissedSessionCheckerWorker")
-            .build()
-
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-            "MissedSessionCheckerWorker",
-            ExistingPeriodicWorkPolicy.KEEP,
-            missedSessionRequest
-        )
-    }
-
-    private fun setupSleepFinalizationWorker() {
-        val finalizationRequest = PeriodicWorkRequestBuilder<SleepFinalizationWorker>(24, TimeUnit.HOURS)
-            .setInitialDelay(calculateDelayUntil(17, 0), TimeUnit.MILLISECONDS)
-            .addTag("SleepFinalizationWorker")
-            .build()
-
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-            "SleepFinalizationWorker",
-            ExistingPeriodicWorkPolicy.KEEP,
-            finalizationRequest
-        )
-    }
-
-    private fun setupAuditBackfillWorker() {
-        val backfillRequest = PeriodicWorkRequestBuilder<AuditBackfillWorker>(24, TimeUnit.HOURS)
-            .setConstraints(
-                androidx.work.Constraints.Builder()
-                    .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
-                    .build()
-            )
-            .setInitialDelay(calculateDelayUntil(22, 0), TimeUnit.MILLISECONDS)
-            .addTag("AuditBackfillWorker")
-            .build()
-
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-            "AuditBackfillWorker",
-            ExistingPeriodicWorkPolicy.KEEP,
-            backfillRequest
-        )
-    }
-
-    private fun calculateDelayUntil(hour: Int, minute: Int): Long {
-        val now = LocalTime.now()
-        val target = LocalTime.of(hour, minute)
-        var delay = Duration.between(now, target).toMillis()
-        if (delay < 0) {
-            delay += Duration.ofDays(1).toMillis()
+        // INC-051: re-state the four daily chains' next run so an accumulated
+        // drift (or a timezone/DST change) is corrected on launch. Off the main
+        // thread because the decision reads WorkManager; chains whose next run
+        // is already correct — or due/overdue right now — are left untouched.
+        CoroutineScope(Dispatchers.IO).launch {
+            PeriodicSchedule.reanchorAll(this@NoctraApplication)
         }
-        return delay
+
+        createNotificationChannels()
     }
 
     private fun createNotificationChannels() {

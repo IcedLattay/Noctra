@@ -34,6 +34,11 @@ class AuditBackfillWorker(
     }
 
     override suspend fun doWork(): Result {
+        // INC-051: re-pin this chain to its 10:00 PM slot before any work runs,
+        // so a late previous delivery stops accumulating. No-op for manual
+        // one-time "backfill now" instances (they don't carry the chain's tag).
+        PeriodicSchedule.onRunStarted(applicationContext, PeriodicTarget.AUDIT_BACKFILL, tags)
+
         val userId = UserSession.getUserId(applicationContext) ?: return Result.success()
 
         return try {
@@ -99,6 +104,9 @@ class AuditBackfillWorker(
             prefs.edit().putString(cursorKey(userId), endExclusive.toString()).apply()
             Result.success()
         } catch (e: java.io.IOException) {
+            // INC-051: drop the next-run pin so WorkManager's backoff (not the
+            // pinned daily slot) schedules this retry.
+            PeriodicSchedule.onRunRetry(applicationContext, PeriodicTarget.AUDIT_BACKFILL, tags)
             Result.retry()
         } catch (e: Exception) {
             android.util.Log.e("AuditBackfill", "Backfill failed", e)
