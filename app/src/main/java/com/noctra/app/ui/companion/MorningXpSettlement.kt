@@ -1,73 +1,66 @@
 package com.noctra.app.ui.companion
 
-import android.util.Log
-import com.noctra.app.data.model.SleepRecord
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * TEMP (XP economy): pays every unsettled row's frozen amount exactly once
- * per app process as far as the current database interface allows.
+ * Morning XP settlement through the atomic `settle_morning_xp()` Postgres
+ * function (MIGRATION 13 in supabase_migrations.sql).
  *
- * Ordering — apply the ledger first, then mark the rows settled — matches
- * the original behavior (a missed payment is retried; the user is never
- * shown XP that wasn't paid). The protections here:
+ * The database function does everything in ONE transaction: it verifies
+ * p_user_id against auth.uid(), locks that user's reward_ledger row,
+ * claims only their unsettled sleep_records, adds the xp_accrued sum to
+ * total_xp and flips xp_settled — all or nothing. That closes the INC-052
+ * limitation: a crash, a retry, a second device or a repeated load can no
+ * longer pay the same rows twice (previously the ledger write and the
+ * row marks were separate PostgREST calls with a double-pay window).
  *
- * - a [Mutex] serializes settlement attempts inside the process, so the
- *   dialog collector and any retry can never interleave;
- * - [appliedDates] remembers the dates this process already paid: if the
- *   run is interrupted between the ledger write and the settle marks, a
- *   retry only re-runs the marks — it does NOT pay again;
- * - a failed ledger write aborts before any mark, so rows stay unsettled
- *   and the next attempt re-applies (the old code swallowed the failure
- *   and marked the rows anyway — XP was silently lost).
+ * This class keeps only the in-process extras:
  *
- * LIMITATION (unchanged, requires a backend change): the ledger update and
- * the sleep_records marks are separate PostgREST calls with no shared
- * transaction. If the process dies after a successful ledger write but
- * before any mark — and before [appliedDates] can help (i.e. the next
- * launch) — the same XP can be paid twice. Exactly-once needs one atomic
- * backend operation (see report for INC-052).
+ * - a [Mutex] serializes attempts, so the dialog collector, a retry and
+ *   a re-subscribed collector can never interleave RPCs;
+ * - [lastPaid] remembers what this process paid per user: if the same
+ *   recap is collected again after its rows were claimed (the view is
+ *   recreated between settlement and dialog start), the dialog still
+ *   shows the amounts that were actually paid instead of 0/0;
+ * - any exception from the RPC propagates — the transaction rolled
+ *   back, nothing was settled, so callers can retry later. A failed
+ *   attempt never populates [lastPaid].
+ *
+ * Exactly-once now holds across processes because the claim is a single
+ * database transaction; the in-process guards only keep the UI honest.
  */
 class MorningXpSettlement(
-    private val fetchUnsettled: suspend (String) -> List<SleepRecord>,
-    private val applyXp: suspend (String, Int) -> Unit,
-    private val markSettled: suspend (String, String) -> Unit
+    private val settleAtomically: suspend (userId: String) -> AtomicResult
 ) {
 
+    /** What one `settle_morning_xp()` call returned from the database. */
+    data class AtomicResult(val settledXp: Int, val settledCount: Int)
+
+    /** UI result shape (unchanged from INC-052): XP settled (can be negative) and nights settled. */
     data class Settlement(val total: Int, val nights: Int)
 
     private val mutex = Mutex()
 
-    /** Session dates whose XP this process has already applied. */
-    private val appliedDates = mutableSetOf<String>()
+    /** Last successful payment per user in this process — display only, never a payment guard. */
+    private val lastPaid = ConcurrentHashMap<String, Settlement>()
 
     suspend fun settle(userId: String): Settlement = mutex.withLock {
-        val rows = fetchUnsettled(userId)
-        if (rows.isEmpty()) return@withLock Settlement(0, 0)
-
-        // Already paid in this process (an earlier attempt died before its
-        // marks landed) — retry the marks only, never the payment.
-        val toApply = rows.filter { it.sessionDate !in appliedDates }
-        val total = toApply.sumOf { it.xpAccrued }
-        if (total != 0) {
-            // Throws on failure → nothing marked → retried next time.
-            applyXp(userId, total)
-            toApply.forEach { appliedDates += it.sessionDate }
+        // Throws → transaction rolled back → nothing settled → caller retries.
+        val result = settleAtomically(userId)
+        if (result.settledCount > 0) {
+            Settlement(result.settledXp, result.settledCount).also { lastPaid[userId] = it }
+        } else {
+            // Nothing new was claimed. If this process already paid for
+            // this user, the rows now settled belong to that payment —
+            // report it again so a re-shown dialog keeps its totals.
+            lastPaid[userId] ?: Settlement(0, 0)
         }
-
-        rows.forEach { row ->
-            try {
-                markSettled(userId, row.sessionDate)
-                appliedDates -= row.sessionDate // settled in the DB now
-            } catch (e: Exception) {
-                Log.e(TAG, "Mark settled failed for ${row.sessionDate}", e)
-            }
-        }
-        Settlement(total, rows.size)
     }
 
-    companion object {
-        private const val TAG = "MorningXpSettlement"
+    /** Logout / account switch: drop the remembered payment so it can never surface again. */
+    fun clear() {
+        lastPaid.clear()
     }
 }

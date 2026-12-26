@@ -177,6 +177,8 @@ class CompanionViewModel(
         // INC-052: a recap pending for the old account must never surface
         // for whoever logs in next.
         recapCoordinator.clearPending()
+        // Same rule for the settlement totals remembered for the old account.
+        morningSettlement.clear()
     }
 
     /**
@@ -463,21 +465,30 @@ class CompanionViewModel(
     }
 
     /**
-     * TEMP (XP economy): pays every unsettled row's frozen amount, marks it
-     * settled, and reports what was paid. Delegates to [MorningXpSettlement]
-     * — see there for the in-process duplicate-attempt guards and for the
-     * backend limitation that still needs one atomic operation.
+     * TEMP (XP economy): pays every unsettled row's frozen amount exactly
+     * once, via the atomic settle_morning_xp() Postgres function — one
+     * transaction claims the rows, adds the XP and marks them settled, so
+     * duplicates are impossible across retries, crashes and devices.
+     * Delegates to [MorningXpSettlement] for the in-process serialization
+     * and the re-shown-dialog totals.
      */
     private val morningSettlement = MorningXpSettlement(
-        fetchUnsettled = { uid -> sleepRecordRepository.getUnsettledRecords(uid) },
-        // Strict variant: a failed ledger write must propagate so no row
-        // gets marked settled for XP that was never applied.
-        applyXp = { uid, amount -> applyXpStrict(uid, amount) },
-        markSettled = { uid, sessionDate -> sleepRecordRepository.markXpSettled(uid, sessionDate) }
+        settleAtomically = { uid ->
+            val result = rewardRepository.settleMorningXpAtomic(uid)
+            MorningXpSettlement.AtomicResult(result.settledXp, result.settledCount)
+        }
     )
 
-    suspend fun settleMorningXp(userId: String): MorningXpSettlement.Settlement =
-        morningSettlement.settle(userId)
+    suspend fun settleMorningXp(userId: String): MorningXpSettlement.Settlement {
+        val settlement = morningSettlement.settle(userId)
+        // The ledger moved server-side — refresh the companion stats the
+        // same way the old client-side path did after applying XP (never
+        // triggering the morning/tired popups from here).
+        if (settlement.nights > 0) {
+            refreshData(userId, null, triggerMorningPopup = false)
+        }
+        return settlement
+    }
 
     private suspend fun applyXpStrict(userId: String, amount: Int) {
         val ledger = rewardRepository.getRewardLedger(userId) ?: return

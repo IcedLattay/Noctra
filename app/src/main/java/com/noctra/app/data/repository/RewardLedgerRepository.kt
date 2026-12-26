@@ -3,8 +3,22 @@ package com.noctra.app.data.repository
 import com.noctra.app.data.model.RewardLedger
 import com.noctra.app.data.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+
+/**
+ * Row returned by the `settle_morning_xp()` Postgres function
+ * (MIGRATION 13 in supabase_migrations.sql).
+ */
+@Serializable
+data class MorningXpSettlementResult(
+    @SerialName("settled_xp") val settledXp: Int,
+    @SerialName("settled_count") val settledCount: Int
+)
 
 class RewardLedgerRepository {
     private val client = SupabaseClient.client
@@ -115,4 +129,24 @@ class RewardLedgerRepository {
         val updated = ledger.copy(totalXp = ledger.totalXp + amount)
         updateRewardLedger(updated)
     }
+
+    /**
+     * Pays out the morning XP through the atomic `settle_morning_xp()`
+     * Postgres function (MIGRATION 13 in supabase_migrations.sql): ONE
+     * transaction locks this user's reward_ledger row, claims only their
+     * unsettled sleep_records, adds their xp_accrued to total_xp and
+     * marks those rows xp_settled — exactly-once across retries,
+     * crashes and other devices.
+     *
+     * @throws io.github.jan.supabase.postgrest.RestException when the
+     *   function does not exist yet (migration not applied), when
+     *   p_user_id is not the caller's auth.uid()::text, or when the
+     *   user's reward_ledger row is missing. Any throw means the
+     *   transaction rolled back: nothing was settled and the caller
+     *   may retry later.
+     */
+    suspend fun settleMorningXpAtomic(userId: String): MorningXpSettlementResult =
+        client.postgrest
+            .rpc("settle_morning_xp", buildJsonObject { put("p_user_id", userId) })
+            .decodeSingle<MorningXpSettlementResult>()
 }
