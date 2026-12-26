@@ -81,6 +81,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    testOptions {
+        // Unit tests touch android.util.Log (e.g. MorningXpSettlement's
+        // failure paths); the unmocked android.jar throws otherwise.
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 

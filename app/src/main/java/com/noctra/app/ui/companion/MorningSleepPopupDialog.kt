@@ -261,6 +261,30 @@ class MorningSleepPopupDialog : DialogFragment() {
             ViewGroup.LayoutParams.WRAP_CONTENT
         )
         dialog?.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        // INC-052: the shown guard is persisted only now — the dialog has
+        // actually started. Producing the pending recap in the ViewModel
+        // never writes it, so a recap lost to backgrounding re-appears on
+        // the next load instead of being silenced by its own guard.
+        // Identity args are absent in the debug preview → zero writes there.
+        val sessionDate = arguments?.getString(ARG_SESSION_DATE)
+        val userId = arguments?.getString(ARG_USER_ID)
+        val recapTypeName = arguments?.getString(ARG_RECAP_TYPE)
+        if (sessionDate != null && userId != null && recapTypeName != null) {
+            viewModel.onMorningRecapShown(
+                MorningRecap(
+                    sessionDate = sessionDate,
+                    userId = userId,
+                    type = if (recapTypeName == MorningRecapType.NO_DATA.name) {
+                        MorningRecapType.NO_DATA
+                    } else {
+                        MorningRecapType.SCORE
+                    },
+                    score = arguments?.getInt(ARG_SCORE) ?: 0,
+                    xp = arguments?.getInt(ARG_XP_BONUS) ?: 0
+                )
+            )
+        }
     }
 
     override fun onDestroyView() {
@@ -275,7 +299,11 @@ class MorningSleepPopupDialog : DialogFragment() {
         private const val ARG_XP_BONUS = "xp_bonus"
         private const val ARG_XP_TOTAL = "xp_total"
         private const val ARG_XP_NIGHTS = "xp_nights"
+        private const val ARG_SESSION_DATE = "session_date"
+        private const val ARG_USER_ID = "user_id"
+        private const val ARG_RECAP_TYPE = "recap_type"
 
+        /** Debug preview: no recap identity → onStart() writes no guard. */
         fun newInstance(
             score: Int,
             xpBonus: Int,
@@ -287,6 +315,33 @@ class MorningSleepPopupDialog : DialogFragment() {
                 putInt(ARG_XP_BONUS, xpBonus)
                 putInt(ARG_XP_TOTAL, xpTotal)
                 putInt(ARG_XP_NIGHTS, xpNights)
+            }
+            return MorningSleepPopupDialog().apply {
+                arguments = args
+            }
+        }
+
+        /**
+         * INC-052: the real recap carries its identity so onStart() can
+         * persist the shown guard for exactly this date and account.
+         */
+        fun newInstance(
+            sessionDate: String,
+            userId: String,
+            recapType: MorningRecapType,
+            score: Int,
+            xpBonus: Int,
+            xpTotal: Int = xpBonus,
+            xpNights: Int = 1
+        ): MorningSleepPopupDialog {
+            val args = Bundle().apply {
+                putInt(ARG_SCORE, score)
+                putInt(ARG_XP_BONUS, xpBonus)
+                putInt(ARG_XP_TOTAL, xpTotal)
+                putInt(ARG_XP_NIGHTS, xpNights)
+                putString(ARG_SESSION_DATE, sessionDate)
+                putString(ARG_USER_ID, userId)
+                putString(ARG_RECAP_TYPE, recapType.name)
             }
             return MorningSleepPopupDialog().apply {
                 arguments = args

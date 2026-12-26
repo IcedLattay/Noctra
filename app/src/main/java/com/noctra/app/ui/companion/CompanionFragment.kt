@@ -9,7 +9,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
-import androidx.core.content.edit
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
@@ -45,6 +44,9 @@ class CompanionFragment : Fragment() {
     // Dialog Queue Logic
     private sealed class PendingDialog {
         data class MorningRecap(
+            val sessionDate: String,
+            val userId: String,
+            val recapType: MorningRecapType,
             val score: Int,
             val xp: Int,
             val xpTotal: Int = xp,
@@ -56,6 +58,17 @@ class CompanionFragment : Fragment() {
 
     private val dialogQueue = mutableListOf<PendingDialog>()
     private var isDialogShowing = false
+
+    // INC-052: session date of the recap currently queued or on screen.
+    // Closes the window between show() and its transaction executing, when
+    // neither the queue nor findFragmentByTag would report it yet — a
+    // re-subscribed collector must not enqueue a second copy.
+    private var latchedMorningDate: String? = null
+
+    // Settlement result per session date: a re-subscribed collector never
+    // runs settlement twice for one recap, and the dialog's totals stay
+    // stable across re-subscribes.
+    private val settlementCache = mutableMapOf<String, MorningXpSettlement.Settlement>()
 
     private fun enqueueDialog(dialog: PendingDialog) {
         dialogQueue.add(dialog)
@@ -70,6 +83,12 @@ class CompanionFragment : Fragment() {
         processNextDialog()
     }
 
+    private fun tagFor(dialog: PendingDialog): String = when (dialog) {
+        is PendingDialog.MorningRecap -> TAG_MORNING_RECAP
+        is PendingDialog.StreakNotice -> TAG_STREAK_NOTICE
+        is PendingDialog.Evolution -> TAG_EVOLUTION
+    }
+
     private fun processNextDialog() {
         if (isDialogShowing || dialogQueue.isEmpty()) return
         // Collectors can fire while detached (mid-navigation) — showing then
@@ -81,42 +100,76 @@ class CompanionFragment : Fragment() {
         // NOTE: no .apply{} here — inside apply, bare childFragmentManager
         // resolves to the DIALOG's (unattached) manager instead of ours.
         try {
+            // INC-052: a config change / view recreation rebuilds this
+            // fragment's queue and flags while the DialogFragment itself
+            // survives in the child FragmentManager. Re-wire its dismiss
+            // callback instead of stacking a second copy on top of it.
+            // (The tag is type-specific, so the restored instance is always
+            // the same dialog kind as `next`.)
+            val restored = childFragmentManager.findFragmentByTag(tagFor(next))
+            if (restored != null) {
+                isDialogShowing = true
+                when (restored) {
+                    is MorningSleepPopupDialog ->
+                        restored.setOnDismissCallback {
+                            latchedMorningDate = null
+                            onDialogClosed()
+                        }
+                    is StreakNoticeDialogFragment ->
+                        restored.setOnDismissCallback { onDialogClosed() }
+                    is EvolutionDialogFragment ->
+                        restored.setOnDismissCallback { onDialogClosed() }
+                }
+                return
+            }
+
             isDialogShowing = true
             when (next) {
                 is PendingDialog.MorningRecap -> {
                     val dialog = MorningSleepPopupDialog.newInstance(
+                        next.sessionDate, next.userId, next.recapType,
                         next.score, next.xp, next.xpTotal, next.xpNights
                     )
-                dialog.setOnDismissCallback { onDialogClosed() }
-                dialog.setOnViewDetailsCallback {
-                    // Switch to the Progress TAB (not a push): analytics
-                    // then lives on its own back stack and the companion
-                    // tab stays pristine — returning to it can never
-                    // restore an analytics screen on top.
-                    requireActivity().findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(
-                        R.id.bottom_nav
-                    ).selectedItemId = R.id.analyticsDashboardFragment
+                    dialog.setOnDismissCallback {
+                        latchedMorningDate = null
+                        onDialogClosed()
+                    }
+                    dialog.setOnViewDetailsCallback {
+                        // Switch to the Progress TAB (not a push): analytics
+                        // then lives on its own back stack and the companion
+                        // tab stays pristine — returning to it can never
+                        // restore an analytics screen on top.
+                        requireActivity().findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(
+                            R.id.bottom_nav
+                        ).selectedItemId = R.id.analyticsDashboardFragment
+                    }
+                    dialog.show(childFragmentManager, TAG_MORNING_RECAP)
                 }
-                dialog.show(childFragmentManager, "MorningSleepPopup")
-            }
-            is PendingDialog.StreakNotice -> {
-                val dialog = StreakNoticeDialogFragment.newInstance(next.type)
-                dialog.setOnDismissCallback { onDialogClosed() }
-                dialog.show(childFragmentManager, "StreakNoticePopup")
-            }
-            is PendingDialog.Evolution -> {
-                val dialog = EvolutionDialogFragment.newInstance(next.oldLevel, next.newLevel)
-                dialog.setOnDismissCallback { onDialogClosed() }
-                dialog.show(childFragmentManager, "EvolutionPopup")
-            }
+                is PendingDialog.StreakNotice -> {
+                    val dialog = StreakNoticeDialogFragment.newInstance(next.type)
+                    dialog.setOnDismissCallback { onDialogClosed() }
+                    dialog.show(childFragmentManager, TAG_STREAK_NOTICE)
+                }
+                is PendingDialog.Evolution -> {
+                    val dialog = EvolutionDialogFragment.newInstance(next.oldLevel, next.newLevel)
+                    dialog.setOnDismissCallback { onDialogClosed() }
+                    dialog.show(childFragmentManager, TAG_EVOLUTION)
+                }
             }
         } catch (e: Exception) {
             // Never leave the queue wedged: a dropped dialog must still let the
             // next one through, otherwise every later dialog is silently lost.
             android.util.Log.e("CompanionFragment", "Failed to show ${next::class.simpleName}", e)
             isDialogShowing = false
+            if (next is PendingDialog.MorningRecap) latchedMorningDate = null
             dialogQueue.add(0, next)
         }
+    }
+
+    private companion object {
+        private const val TAG_MORNING_RECAP = "MorningSleepPopup"
+        private const val TAG_STREAK_NOTICE = "StreakNoticePopup"
+        private const val TAG_EVOLUTION = "EvolutionPopup"
     }
 
     private fun onDialogClosed() {
@@ -130,6 +183,10 @@ class CompanionFragment : Fragment() {
             // postDelayed anchor is gone. Drop the backlog rather than leave
             // isDialogShowing latched and every queued dialog stranded.
             dialogQueue.clear()
+            // INC-052: whatever was latched is gone with the queue — the
+            // pending StateFlow still holds an unshown recap, so the next
+            // collector must be free to enqueue it again.
+            latchedMorningDate = null
         }
     }
 
@@ -171,6 +228,12 @@ class CompanionFragment : Fragment() {
         // NOTE: no loadData here — onResume() always follows onViewCreated()
         // and loads. Calling both double-fires loadData on cold open, which
         // used to emit the morning popup twice (dismiss → pops again).
+
+        // INC-052: a queue stranded by a view recreation (fragment kept
+        // alive, view destroyed) resumes here — dialogs that were queued
+        // but never shown appear again. Safe against restored instances:
+        // processNextDialog() finds them by tag instead of doubling them.
+        processNextDialog()
     }
 
     private fun setupBackNavigation() {
@@ -246,27 +309,63 @@ class CompanionFragment : Fragment() {
                     }
                 }
                 launch {
-                    viewModel.showMorningPopup.collectLatest { (score, xp) ->
-                        // Mark this session date's recap as shown. Keyed to the
-                        // SESSION date (last night), not today — records are
-                        // written twice (provisional + finalization), so the
-                        // flag, not record existence, prevents re-showing.
-                        val sessionDate = java.time.LocalDate.now().minusDays(1).toString()
-                        requireContext().getSharedPreferences("noctra_prefs", Context.MODE_PRIVATE)
-                            .edit(commit = false) { putString("last_shown_sleep_date", sessionDate) }
+                    // INC-052: the pending recap is a replaying StateFlow —
+                    // this collector receives the current value every time
+                    // the fragment returns to STARTED, so backgrounding
+                    // before the dialog appeared can no longer lose it, and
+                    // nothing is persisted until the dialog starts.
+                    viewModel.pendingMorningRecap.collect { recap ->
+                        if (recap == null) return@collect
 
-                        // TEMP (XP economy): settle every unsettled row at
-                        // collect time — once per date by construction above.
-                        // The settlement travels with the dialog for display.
-                        val settlement = UserSession.getUserId(requireContext())?.let { uid ->
-                            viewModel.settleMorningXp(uid)
+                        // A recap produced for another account must never
+                        // surface here (account switched without logout).
+                        val currentUid = UserSession.getUserId(requireContext())
+                        if (currentUid != null && currentUid != recap.userId) {
+                            viewModel.discardMorningRecap(recap)
+                            return@collect
                         }
 
+                        // Dedup: already queued, already on screen (possibly
+                        // restored after a config change), or in the gap
+                        // between show() and its transaction executing.
+                        val queued = dialogQueue.any {
+                            it is PendingDialog.MorningRecap &&
+                                it.sessionDate == recap.sessionDate
+                        }
+                        val onScreen = childFragmentManager
+                            .findFragmentByTag(TAG_MORNING_RECAP) != null
+                        if (queued || onScreen) return@collect
+                        if (latchedMorningDate == recap.sessionDate) {
+                            if (isDialogShowing) return@collect
+                            latchedMorningDate = null // stale latch — self-heal
+                        }
+
+                        // TEMP (XP economy): settle before the dialog is
+                        // built so the totals travel with it. Cached per
+                        // session date — a re-subscribed collector never
+                        // settles the same recap twice. A failure is NOT
+                        // cached: the rows stay unsettled and a later
+                        // collection (or the next recap) retries them.
+                        val settlement = settlementCache[recap.sessionDate]
+                            ?: runCatching {
+                                viewModel.settleMorningXp(recap.userId)
+                            }.onSuccess {
+                                settlementCache[recap.sessionDate] = it
+                            }.getOrElse { e ->
+                                Log.e("CompanionFragment", "Morning XP settlement failed", e)
+                                MorningXpSettlement.Settlement(0, 0)
+                            }
+
+                        latchedMorningDate = recap.sessionDate
                         enqueueDialog(
                             PendingDialog.MorningRecap(
-                                score, xp,
-                                settlement?.total ?: xp,
-                                settlement?.nights ?: 1
+                                sessionDate = recap.sessionDate,
+                                userId = recap.userId,
+                                recapType = recap.type,
+                                score = recap.score,
+                                xp = recap.xp,
+                                xpTotal = settlement.total,
+                                xpNights = settlement.nights
                             )
                         )
                     }
