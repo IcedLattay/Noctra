@@ -454,3 +454,100 @@ COMMENT ON COLUMN routine_sessions.quick_mode IS
   'TRUE = started with Quick Routine (FR-1.4). NULL = normal session (no marker).';
 
 NOTIFY pgrst, 'reload schema';
+
+
+-- ============================================================
+-- MIGRATION 13: settle_morning_xp — atomic morning XP settlement
+-- ============================================================
+-- What this does:
+--   1. Creates public.settle_morning_xp(p_user_id text), which in ONE
+--      transaction:
+--        a. rejects the call unless p_user_id = auth.uid()::text
+--        b. locks that user's reward_ledger row (FOR UPDATE) so every
+--           settlement for the same user serializes on it
+--        c. claims only that user's unsettled sleep_records with
+--           UPDATE ... RETURNING, so the summed set is exactly the
+--           marked set (a record synced mid-transaction can neither be
+--           marked without being paid nor paid without being marked)
+--        d. adds the sum of xp_accrued to total_xp (clamped at 0,
+--           matching the app's previous coerceAtLeast(0) behavior)
+--           and sets xp_settled = true on those rows
+--      Returns settled_xp (integer) and settled_count (integer).
+--   2. Locks execution to the authenticated role only.
+--
+-- Why:
+--   The app used to settle in two separate PostgREST calls (ledger
+--   update, then row marks). A crash between them, or a second device,
+--   could pay the same XP twice. One function = one transaction =
+--   exactly-once across processes and crashes.
+--
+-- Security:
+--   SECURITY INVOKER (the default): the function runs with the caller's
+--   rights, so the existing table RLS and policies apply unchanged —
+--   no RLS is enabled or altered here. search_path is pinned to ''
+--   and every object is schema-qualified. Execution is revoked from
+--   PUBLIC/anon/service_role and granted only to authenticated.
+--
+-- Run this BEFORE installing the build that calls it: on a database
+-- without the function every settlement RPC fails and the transaction
+-- rolls back — rows stay unsettled and are paid in full the first
+-- morning after this migration runs (no XP is lost, none is doubled).
+-- ============================================================
+
+create or replace function public.settle_morning_xp(p_user_id text)
+returns table (settled_xp integer, settled_count integer)
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+    v_uid   text := auth.uid()::text;
+    v_total integer := 0;
+    v_count integer := 0;
+begin
+    -- a. The caller may only settle their own rows.
+    if p_user_id is null or p_user_id is distinct from v_uid then
+        raise exception 'settle_morning_xp: p_user_id % does not match auth.uid()', p_user_id
+            using errcode = '42501';
+    end if;
+
+    -- b. Lock this user's ledger row first. All settlements for one user
+    --    take locks in the same order (ledger -> sleep_records), so
+    --    concurrent calls serialize here instead of deadlocking.
+    perform 1 from public.reward_ledger where user_id = p_user_id for update;
+    if not found then
+        raise exception 'settle_morning_xp: no reward_ledger row for user %', p_user_id
+            using errcode = 'P0002';
+    end if;
+
+    -- c. Claim and sum in a single statement (data-modifying CTE):
+    --    exactly the rows marked are the rows paid.
+    with claimed as (
+        update public.sleep_records
+           set xp_settled = true
+         where user_id = p_user_id
+           and coalesce(xp_settled, false) = false
+        returning xp_accrued
+    )
+    select coalesce(sum(xp_accrued), 0)::integer, count(*)::integer
+      into v_total, v_count
+      from claimed;
+
+    -- d. Pay out. Negative sums subtract (a bad night can accrue -100 XP)
+    --    but the total never drops below zero, exactly as the app's old
+    --    client-side path behaved. Zero claimed rows skip the write.
+    if v_count > 0 then
+        update public.reward_ledger
+           set total_xp = greatest(total_xp + v_total, 0),
+               last_updated = now()
+         where user_id = p_user_id;
+    end if;
+
+    return query select v_total, v_count;
+end;
+$$;
+
+revoke execute on function public.settle_morning_xp(text) from public, anon, service_role;
+grant execute on function public.settle_morning_xp(text) to authenticated;
+
+NOTIFY pgrst, 'reload schema';

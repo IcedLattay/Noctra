@@ -7,12 +7,17 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.EditText
+import android.widget.TextView
 import com.google.android.material.switchmaterial.SwitchMaterial
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
+import com.noctra.app.BuildConfig
 import com.noctra.app.R
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 interface DebugPanelListener {
     fun onResetOnboarding()
@@ -48,6 +53,7 @@ interface DebugPanelListener {
     fun onTriggerMorningNotification()
     fun onResetNotificationGuard()
     fun onRunMorningSyncWorkerNow()
+    fun onEnqueueWorkerDeliveryProbe(delayMillis: Long, requireNetwork: Boolean)
 }
 
 class DebugPanelFragment : Fragment() {
@@ -221,6 +227,107 @@ class DebugPanelFragment : Fragment() {
         }
         view.findViewById<MaterialButton>(R.id.btn_clear_data).setOnClickListener {
             listener?.onClearDemoData()
+        }
+
+        // Section 7: INC-051 one-time worker delivery probe.
+        // Ships hidden (visibility="gone" in the layout) and is only revealed
+        // and wired under BuildConfig.DEBUG — the same convention that gates
+        // entry to this panel from Settings.
+        if (BuildConfig.DEBUG) {
+            view.findViewById<View>(R.id.probe_section_header).visibility = View.VISIBLE
+            view.findViewById<View>(R.id.probe_section).visibility = View.VISIBLE
+
+            // Show what is already on disk, then let WorkManager's own
+            // WorkInfo stream refine it (and keep refining it live).
+            renderProbeRuns(WorkerDeliveryDiagnostic.loadRuns(requireContext()))
+            observeProbeRuns()
+
+            view.findViewById<MaterialButton>(R.id.btn_enqueue_probe).setOnClickListener {
+                val delaySeconds = WorkerDeliveryDiagnostic.parseDelaySeconds(
+                    view.findViewById<EditText>(R.id.input_probe_delay).text?.toString()
+                )
+                val requireNetwork =
+                    view.findViewById<SwitchMaterial>(R.id.switch_probe_network).isChecked
+                listener?.onEnqueueWorkerDeliveryProbe(delaySeconds * 1000, requireNetwork)
+            }
+
+            view.findViewById<MaterialButton>(R.id.btn_refresh_probe).setOnClickListener {
+                renderProbeRuns(WorkerDeliveryDiagnostic.loadRuns(requireContext()))
+            }
+        }
+
+        // Section 8: INC-051 read-only periodic work inspector. Same
+        // BuildConfig.DEBUG guard as Section 7 — hidden in release builds.
+        if (BuildConfig.DEBUG) {
+            view.findViewById<View>(R.id.inspector_section_header).visibility = View.VISIBLE
+            view.findViewById<View>(R.id.inspector_section).visibility = View.VISIBLE
+
+            // Refresh when the panel opens, and again on demand below.
+            refreshPeriodicWorkInspector()
+
+            view.findViewById<MaterialButton>(R.id.btn_refresh_work_inspector).setOnClickListener {
+                refreshPeriodicWorkInspector()
+            }
+        }
+    }
+
+    /**
+     * Read-only snapshot of the four unique periodic workers: queried through
+     * [androidx.work.WorkManager.getWorkInfosForUniqueWork] on a background
+     * dispatcher (the future-based API blocks), rendered on the main thread.
+     * Nothing is enqueued, cancelled or modified — this is inspection only.
+     */
+    private fun refreshPeriodicWorkInspector() {
+        val target = view?.findViewById<TextView>(R.id.tv_work_inspector) ?: return
+        target.text = "Querying WorkManager…"
+        val context = requireContext()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val reports = withContext(Dispatchers.IO) {
+                try {
+                    PeriodicWorkInspector.loadAll(context)
+                } catch (e: Exception) {
+                    listOf(
+                        PeriodicWorkInspector.UniqueWorkReport(
+                            uniqueName = "(query failed)",
+                            entries = emptyList(),
+                            error = e.toString(),
+                        )
+                    )
+                }
+            }
+            if (isAdded) {
+                target.text = PeriodicWorkInspector.format(reports)
+            }
+        }
+    }
+
+    /**
+     * Watches every probe run at once via the shared tag, folding each
+     * WorkInfo state into the persisted record so the final state is readable
+     * after the app is reopened — including runs that finished while Noctra
+     * was closed.
+     */
+    private fun observeProbeRuns() {
+        androidx.work.WorkManager.getInstance(requireContext())
+            .getWorkInfosByTagLiveData(WorkerDeliveryDiagnostic.SHARED_TAG)
+            .observe(viewLifecycleOwner) { infos ->
+                val observed = infos.mapNotNull { info ->
+                    val runId = WorkerDeliveryDiagnostic.runIdFromTags(info.tags)
+                        ?: return@mapNotNull null
+                    runId to info.state.name
+                }.toMap()
+                renderProbeRuns(
+                    WorkerDeliveryDiagnostic.applyObservedStates(requireContext(), observed)
+                )
+            }
+    }
+
+    private fun renderProbeRuns(runs: List<ProbeRun>) {
+        val target = view?.findViewById<TextView>(R.id.tv_probe_results) ?: return
+        target.text = if (runs.isEmpty()) {
+            "No probe runs yet."
+        } else {
+            runs.joinToString("\n\n") { WorkerDeliveryDiagnostic.describe(it) }
         }
     }
 

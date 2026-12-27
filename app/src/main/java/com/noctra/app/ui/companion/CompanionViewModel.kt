@@ -1,7 +1,6 @@
 package com.noctra.app.ui.companion
 
 import android.app.Application
-import android.content.Context
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
@@ -95,8 +94,14 @@ class CompanionViewModel(
         }
     }
 
-    private val _showMorningPopup = MutableSharedFlow<Pair<Int, Int>>()
-    val showMorningPopup: SharedFlow<Pair<Int, Int>> = _showMorningPopup.asSharedFlow()
+    // INC-052: the pending morning recap lives in a replaying StateFlow
+    // instead of a one-shot SharedFlow, so it survives backgrounding,
+    // navigation and config changes until the dialog actually starts.
+    // The shown-guard write happens only in onMorningRecapShown().
+    private val recapCoordinator = MorningRecapCoordinator(
+        application.getSharedPreferences("noctra_prefs", android.content.Context.MODE_PRIVATE)
+    )
+    val pendingMorningRecap: StateFlow<MorningRecap?> = recapCoordinator.pending
 
     private val _showEvolutionPopup = MutableSharedFlow<EvolutionEvent>()
     val showEvolutionPopup: SharedFlow<EvolutionEvent> = _showEvolutionPopup.asSharedFlow()
@@ -115,12 +120,6 @@ class CompanionViewModel(
 
     // session flag to prevent dialog loop
     private var noticeHandledThisSession = false
-
-    // Once-per-process guard: onViewCreated + onResume both trigger
-    // loadData on cold open, and the prefs flag is only written by the
-    // fragment collector AFTER emission — so both calls pass the gate
-    // and the morning popup fires twice. This kills the duplicate.
-    private var morningPopupEmittedForDate: String? = null
 
     fun retry(userId: String) {
         _uiState.update { it.copy(isOffline = false, isLoading = true) }
@@ -175,7 +174,26 @@ class CompanionViewModel(
         _uiState.value = CompanionUiState()
         previousStageLevel = null
         noticeHandledThisSession = false
-        morningPopupEmittedForDate = null
+        // INC-052: a recap pending for the old account must never surface
+        // for whoever logs in next.
+        recapCoordinator.clearPending()
+        // Same rule for the settlement totals remembered for the old account.
+        morningSettlement.clear()
+    }
+
+    /**
+     * INC-052: called by the morning-recap dialog from its onStart() — the
+     * first moment the dialog is actually on screen. This is the ONLY place
+     * the `recap_state_<date>` / `last_shown_sleep_date` guard is written;
+     * producing the pending recap in refreshData never marks it shown.
+     */
+    fun onMorningRecapShown(recap: MorningRecap) {
+        recapCoordinator.onShown(recap)
+    }
+
+    /** The pending recap can't surface here (account switched) — drop it without a guard write. */
+    fun discardMorningRecap(recap: MorningRecap) {
+        recapCoordinator.discard(recap)
     }
 
     fun loadData(userId: String, lastShownSleepDate: String?) {
@@ -318,35 +336,33 @@ class CompanionViewModel(
                 // 5. Morning Popup check (FR-4.3 & DC-13) — the recap is about
                 // LAST NIGHT's session (dated yesterday).
                 // Re-firing rule (DC-13):
-                // - Never shown for this date yet -> fire (whether record exists or not).
-                // - Shown "no_data" previously -> re-fire once with the score if data arrived later.
+                // - Never shown for this date yet -> produce (whether record exists or not).
+                // - Shown "no_data" previously -> re-produce once with the score if data arrived later.
                 // - Shown "score" previously -> never fire again for that date.
+                // INC-052: producing only makes the recap PENDING in the
+                // StateFlow. Nothing is persisted here — the shown guard is
+                // written later, when the dialog actually starts.
                 if (triggerMorningPopup) {
                     val recapSessionDate = LocalDate.now().minusDays(1).toString()
-                    val prefs = getApplication<Application>()
-                        .getSharedPreferences("noctra_prefs", Context.MODE_PRIVATE)
-                    val lastShownState = prefs.getString("recap_state_$recapSessionDate", null)
                     val hasRecapRecord = latestSleep != null &&
                         latestSleep.sessionDate == recapSessionDate
 
-                    val shouldEmit = when (lastShownState) {
-                        null -> true // Never shown for this date yet
-                        "no_data" -> hasRecapRecord // Re-fire once if data arrived later (DC-13)
-                        "score" -> false // Already shown with score, never again today
-                        else -> false
-                    }
-
-                    if (shouldEmit) {
-                        val newState = if (hasRecapRecord) "score" else "no_data"
-                        prefs.edit()
-                            .putString("recap_state_$recapSessionDate", newState)
-                            .putString("last_shown_sleep_date", recapSessionDate)
-                            .apply()
-                        morningPopupEmittedForDate = recapSessionDate
-
-                        // TEMP (XP economy): the emitted bonus IS the stored
-                        // frozen amount — display and award can't disagree.
-                        _showMorningPopup.emit(Pair(latestSleep?.compositeScore ?: 0, latestSleep?.xpAccrued ?: 0))
+                    if (recapCoordinator.shouldProduce(recapSessionDate, userId, hasRecapRecord)) {
+                        recapCoordinator.produce(
+                            MorningRecap(
+                                sessionDate = recapSessionDate,
+                                userId = userId,
+                                type = if (hasRecapRecord) {
+                                    MorningRecapType.SCORE
+                                } else {
+                                    MorningRecapType.NO_DATA
+                                },
+                                // TEMP (XP economy): the recap carries the stored
+                                // frozen amount — display and award can't disagree.
+                                score = latestSleep?.compositeScore ?: 0,
+                                xp = latestSleep?.xpAccrued ?: 0
+                            )
+                        )
                     }
                 }
             }
@@ -449,48 +465,53 @@ class CompanionViewModel(
     }
 
     /**
-     * TEMP (XP economy): sums every unsettled row's frozen amount, applies
-     * once, marks settled. Returns total applied and nights settled.
+     * TEMP (XP economy): pays every unsettled row's frozen amount exactly
+     * once, via the atomic settle_morning_xp() Postgres function — one
+     * transaction claims the rows, adds the XP and marks them settled, so
+     * duplicates are impossible across retries, crashes and devices.
+     * Delegates to [MorningXpSettlement] for the in-process serialization
+     * and the re-shown-dialog totals.
      */
-    data class Settlement(val total: Int, val nights: Int)
+    private val morningSettlement = MorningXpSettlement(
+        settleAtomically = { uid ->
+            val result = rewardRepository.settleMorningXpAtomic(uid)
+            MorningXpSettlement.AtomicResult(result.settledXp, result.settledCount)
+        }
+    )
 
-    suspend fun settleMorningXp(userId: String): Settlement {
-        val rows = sleepRecordRepository.getUnsettledRecords(userId)
-        if (rows.isEmpty()) return Settlement(0, 0)
-        val total = rows.sumOf { it.xpAccrued }
-        if (total != 0) {
-            applyXp(userId, total)
+    suspend fun settleMorningXp(userId: String): MorningXpSettlement.Settlement {
+        val settlement = morningSettlement.settle(userId)
+        // The ledger moved server-side — refresh the companion stats the
+        // same way the old client-side path did after applying XP (never
+        // triggering the morning/tired popups from here).
+        if (settlement.nights > 0) {
+            refreshData(userId, null, triggerMorningPopup = false)
         }
-        rows.forEach { row ->
-            try {
-                sleepRecordRepository.markXpSettled(userId, row.sessionDate)
-            } catch (e: Exception) {
-                Log.e("CompanionVM", "Mark settled failed for ${row.sessionDate}", e)
-            }
-        }
-        return Settlement(total, rows.size)
+        return settlement
+    }
+
+    private suspend fun applyXpStrict(userId: String, amount: Int) {
+        val ledger = rewardRepository.getRewardLedger(userId) ?: return
+        val newXp = (ledger.totalXp + amount).coerceAtLeast(0)
+
+        // XP settlement must NOT touch hasFirstMiss. Clearing it
+        // here made every morning wipe the miss-warning flag, so a
+        // second consecutive miss was judged as a fresh first miss
+        // and the streak could never be reset by missing. The flag
+        // is consumed by the next completion (execute()) only.
+        val updatedLedger = ledger.copy(
+            totalXp = newXp,
+            lastUpdated = OffsetDateTime.now().toString()
+        )
+        rewardRepository.updateRewardLedger(updatedLedger)
+
+        // Force refresh without triggering the morning/tired popups
+        refreshData(userId, null, triggerMorningPopup = false)
     }
 
     private suspend fun applyXp(userId: String, amount: Int) {
         try {
-            val ledger = rewardRepository.getRewardLedger(userId)
-            if (ledger != null) {
-                val newXp = (ledger.totalXp + amount).coerceAtLeast(0)
-
-                // XP settlement must NOT touch hasFirstMiss. Clearing it
-                // here made every morning wipe the miss-warning flag, so a
-                // second consecutive miss was judged as a fresh first miss
-                // and the streak could never be reset by missing. The flag
-                // is consumed by the next completion (execute()) only.
-                val updatedLedger = ledger.copy(
-                    totalXp = newXp,
-                    lastUpdated = OffsetDateTime.now().toString()
-                )
-                rewardRepository.updateRewardLedger(updatedLedger)
-
-                // Force refresh without triggering the morning/tired popups
-                refreshData(userId, null, triggerMorningPopup = false)
-            }
+            applyXpStrict(userId, amount)
         } catch (e: Exception) {
             Log.e("CompanionVM", "XP tweak failed", e)
         }

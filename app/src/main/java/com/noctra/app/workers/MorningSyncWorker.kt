@@ -35,6 +35,11 @@ class MorningSyncWorker(
     private val sleepSyncManager = SleepSyncManager()
 
     override suspend fun doWork(): Result {
+        // INC-051: re-pin this chain to its 9:00 AM slot before any work runs,
+        // so a late previous delivery stops accumulating. No-op for manual
+        // one-time "run now" instances (they don't carry the chain's tag).
+        PeriodicSchedule.onRunStarted(applicationContext, PeriodicTarget.MORNING_SYNC, tags)
+
         Log.d("MorningNotif", "MorningSyncWorker.doWork started")
         val userId = UserSession.getUserId(applicationContext) ?: run {
             Log.d("MorningNotif", "MorningSyncWorker: no userId, exiting early")

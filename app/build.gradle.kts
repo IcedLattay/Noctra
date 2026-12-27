@@ -32,8 +32,8 @@ android {
         applicationId = "com.noctra.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.2.9"
+        versionCode = 13
+        versionName = "1.2.10"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -80,6 +80,11 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+    testOptions {
+        // Unit tests touch android.util.Log (e.g. MorningXpSettlement's
+        // failure paths); the unmocked android.jar throws otherwise.
+        unitTests.isReturnDefaultValues = true
     }
 }
 

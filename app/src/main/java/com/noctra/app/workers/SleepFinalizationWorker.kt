@@ -23,6 +23,11 @@ class SleepFinalizationWorker(
     private val sleepSyncManager = SleepSyncManager()
 
     override suspend fun doWork(): Result {
+        // INC-051: re-pin this chain to its 5:00 PM slot before any work runs,
+        // so a late previous delivery stops accumulating. No-op for manual
+        // one-time instances (they don't carry the chain's tag).
+        PeriodicSchedule.onRunStarted(applicationContext, PeriodicTarget.SLEEP_FINALIZATION, tags)
+
         val userId = UserSession.getUserId(applicationContext) ?: return Result.success()
 
         // Admin feed: the 5:00 PM scheduled check. Its side effects (the
@@ -41,7 +46,13 @@ class SleepFinalizationWorker(
             is SleepSyncManager.SyncResult.NoData -> Result.success()
             is SleepSyncManager.SyncResult.PermissionDenied -> Result.success()
             is SleepSyncManager.SyncResult.HealthConnectUnavailable -> Result.success()
-            is SleepSyncManager.SyncResult.Failed -> Result.retry()
+            is SleepSyncManager.SyncResult.Failed -> {
+                // INC-051: drop the next-run pin first — an override would beat
+                // WorkManager's backoff and turn this quick retry into a wait
+                // until tomorrow's 5:00 PM slot. The next attempt re-pins.
+                PeriodicSchedule.onRunRetry(applicationContext, PeriodicTarget.SLEEP_FINALIZATION, tags)
+                Result.retry()
+            }
         }
     }
 }

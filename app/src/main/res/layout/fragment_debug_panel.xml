@@ -414,6 +414,122 @@
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 
+            <!-- Section 7 — INC-051 worker delivery probe (temporary).
+                 Ships GONE: DebugPanelFragment reveals it only when
+                 BuildConfig.DEBUG, so it never appears in release builds. -->
+            <TextView
+                android:id="@+id/probe_section_header"
+                style="@style/DebugSectionHeader"
+                android:layout_marginTop="24dp"
+                android:text="Section 7 — INC-051 Worker Probe"
+                android:visibility="gone" />
+
+            <androidx.cardview.widget.CardView
+                android:id="@+id/probe_section"
+                style="@style/DebugCard"
+                android:visibility="gone">
+                <LinearLayout style="@style/DebugCardContent">
+                    <TextView
+                        style="@style/DebugDescription"
+                        android:text="Temporary diagnostic: enqueues a harmless one-time worker with the delay and network constraint chosen below, then records the enqueue timestamp, the worker's start timestamp and the final WorkInfo state. No Supabase, no Health Connect, no user data." />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/poppinsregular"
+                            android:text="Delay (seconds)"
+                            android:textColor="#666666"
+                            android:textSize="12sp" />
+
+                        <EditText
+                            android:id="@+id/input_probe_delay"
+                            android:layout_width="96dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:gravity="center"
+                            android:inputType="number"
+                            android:maxLines="1"
+                            android:text="60" />
+                    </LinearLayout>
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switch_probe_network"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Require CONNECTED network" />
+                    <TextView
+                        style="@style/DebugDescription"
+                        android:text="Mirrors the constraint MissedSessionCheckerWorker is scheduled with, so delivery can be compared with and without it." />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_enqueue_probe"
+                        style="@style/DebugButton"
+                        android:text="Enqueue One-Time Probe" />
+                    <TextView
+                        style="@style/DebugDescription"
+                        android:text="Each tap creates a brand-new one-time request with its own id and tag — never unique/replace work — so parallel runs never cancel or overwrite each other." />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_refresh_probe"
+                        style="@style/DebugButton"
+                        android:text="Refresh Probe Results" />
+
+                    <View style="@style/DebugDivider" />
+
+                    <TextView
+                        android:id="@+id/tv_probe_results"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="No probe runs yet."
+                        android:textColor="#333333"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
+            <!-- Section 8 — INC-051 read-only periodic work inspector.
+                 Ships GONE: DebugPanelFragment reveals it only when
+                 BuildConfig.DEBUG. Queries WorkManager, never mutates it. -->
+            <TextView
+                android:id="@+id/inspector_section_header"
+                style="@style/DebugSectionHeader"
+                android:layout_marginTop="24dp"
+                android:text="Section 8 — Periodic Work Inspector"
+                android:visibility="gone" />
+
+            <androidx.cardview.widget.CardView
+                android:id="@+id/inspector_section"
+                style="@style/DebugCard"
+                android:visibility="gone">
+                <LinearLayout style="@style/DebugCardContent">
+                    <TextView
+                        style="@style/DebugDescription"
+                        android:text="Read-only snapshot of the four scheduled periodic workers (MorningSync, MissedSessionChecker, SleepFinalization, AuditBackfill): state, run attempt, interval/flex, constraints, next run, id and tags. Nothing is enqueued, cancelled or changed — including when a slot reports no entry or more than one." />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_refresh_work_inspector"
+                        style="@style/DebugButton"
+                        android:text="Refresh Work Status" />
+
+                    <View style="@style/DebugDivider" />
+
+                    <TextView
+                        android:id="@+id/tv_work_inspector"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="Not queried yet."
+                        android:textColor="#333333"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
